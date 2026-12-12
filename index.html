@@ -197,7 +197,7 @@ function go(p){
 // ---------- Bibliothèque d'exercices ----------
 async function loadLib(){
   try{
-    const r = await fetch(BASE+'dist/exercises.json'); LIB = await r.json();
+    const r = await fetch(BASE+'dist/exercises.json'); LIB = mergeExtra(await r.json());
     const {data} = await sb.from('custom_exercises').select('*');
     (data||[]).forEach(c=>LIB.push({id:'c_'+c.id,name:c.name,primaryMuscles:c.muscles,equipment:c.equipment,images:c.image_url?[c.image_url]:(ytId(c.video_url)?['https://img.youtube.com/vi/'+ytId(c.video_url)+'/mqdefault.jpg']:[]),custom:true,video:c.video_url||c.video_file||'',instructions:c.instructions||''}));
     const ms=[...new Set(LIB.flatMap(e=>e.primaryMuscles||[]))].sort();
@@ -291,11 +291,12 @@ async function pagePrograms(pid){
   let q=sb.from('programs').select('*').order('updated_at',{ascending:false}); if(pid)q=q.eq('profile_id',pid);
   const {data,error}=await q;
   if(error){$('#page').innerHTML='<div style="color:var(--red)">'+esc(error.message)+'</div>';return;}
-  $('#page').innerHTML='<div class="row" style="justify-content:space-between"><h1 class="t">Programmes</h1><div class="row"><select id="pf"><option value="">Tous les profils</option>'+PROFS.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.name)}</option>`).join('')+'</select><button class="btn" id="im">⬇ Importer (coller du texte)</button><button class="btn" id="fiximg">🖼 Réparer les images</button><button class="btn" id="ia">✨ Créer avec l\'IA</button><button class="btn pri" id="np">+ Créer un programme</button></div></div><div id="iaq"></div><div class="row" style="margin-bottom:12px"><input id="psq" placeholder="🔍 Rechercher un programme (nom, personne, notes…)" style="width:100%;max-width:520px"><span class="muted" id="psn"></span></div>'+
+  $('#page').innerHTML='<div class="row" style="justify-content:space-between"><h1 class="t">Programmes</h1><div class="row"><select id="pf"><option value="">Tous les profils</option>'+PROFS.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.name)}</option>`).join('')+'</select><button class="btn" id="im">⬇ Importer (coller du texte)</button><button class="btn" id="fiximg">🖼 Réparer les images</button><button class="btn" id="gen">⚙️ Générer (algorithme)</button><button class="btn" id="ia">✨ Créer avec l\'IA</button><button class="btn pri" id="np">+ Créer un programme</button></div></div><div id="iaq"></div><div class="row" style="margin-bottom:12px"><input id="psq" placeholder="🔍 Rechercher un programme (nom, personne, notes…)" style="width:100%;max-width:520px"><span class="muted" id="psn"></span></div>'+
   '<div class="tabs" id="ptabs"><button class="tab" data-pt="c">👤 Des clients ('+data.filter(p=>p.profile_id).length+')</button><button class="tab" data-pt="m">📚 Modèles ('+data.filter(p=>!p.profile_id).length+')</button></div>'+(data.length?'<div id="pgr">'+data.map(p=>`<div class="lr" data-t="${p.profile_id?'c':'m'}" data-s="${esc(nrm([p.name,p.notes,p.profile_id?profName(p.profile_id):'modele sans profil',p.is_active?'actif':'brouillon'].join(' ')))}"><div class="lm"><b>${esc(p.name)}</b> ${p.is_active?'<span class="badge">actif sur l\'iPhone</span>':'<span class="badge" style="background:rgba(154,160,172,.15);color:var(--muted)">brouillon</span>'}${p.profile_id?'':' <span class="badge" style="background:rgba(124,196,245,.15);color:var(--sky)">modèle</span>'}<div class="muted">${p.profile_id?'Pour '+esc(profName(p.profile_id))+' · ':'Modèle · '}${(p.data.days||[]).length} jour(s) · modifié ${new Date(p.updated_at).toLocaleDateString('fr-CA')}</div></div><div class="la"><button class="btn ic" data-o="${p.id}" title="Ouvrir"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/><circle cx='12' cy='12' r='3'/></svg></button><button class="btn sm" data-c="${p.id}">Cloner</button><button class="btn sm" data-a="${p.id}">${p.is_active?'Désactiver':'Envoyer à l\'iPhone'}</button><button class="btn sm del ic" data-d="${p.id}" title="Supprimer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2'/><path d='M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6'/><path d='M10 11v6M14 11v6'/></svg></button></div></div>`).join('')+'</div>':'<div class="muted">Aucun programme ici. Crée le premier.</div>');
   const by=(id)=>data.find(p=>p.id===id), sel=()=>$('#pf').value||null;
   $('#pf').onchange=()=>pagePrograms($('#pf').value);
   $('#im').onclick=()=>importProg(sel());
+  $('#gen').onclick=()=>genForm(sel(),()=>pagePrograms(pid));
   $('#fiximg').onclick=async()=>{
     if(!LIB.length){try{await loadLib()}catch(e){}}
     if(!LIB.length)return toast('Bibliothèque d\'exercices introuvable (réseau?)');
@@ -799,6 +800,137 @@ function exForm(c,done,addAfter){
     if(addAfter&&r.data)addEx('c_'+r.data.id); else done&&done();
   };
 }
+
+// ---------- Exercices ajoutés (venus de l'app) ----------
+const EXTRA_S=[["Pendulum Squat", "quadriceps", "machine", "intermediate", "compound"], ["Belt Squat", "quadriceps", "machine", "intermediate", "compound"], ["Reverse Hack Squat", "quadriceps", "machine", "intermediate", "compound"], ["Smith Machine Squat", "quadriceps", "machine", "beginner", "compound"], ["Smith Machine Split Squat", "quadriceps", "machine", "intermediate", "compound"], ["Bulgarian Split Squat (Dumbbell)", "quadriceps", "dumbbell", "intermediate", "compound"], ["Heels-Elevated Goblet Squat", "quadriceps", "dumbbell", "beginner", "compound"], ["Dumbbell Walking Lunge", "quadriceps", "dumbbell", "beginner", "compound"], ["Dumbbell Reverse Lunge", "quadriceps", "dumbbell", "beginner", "compound"], ["Dumbbell Step-Up", "quadriceps", "dumbbell", "beginner", "compound"], ["Kettlebell Reverse Lunge", "quadriceps", "kettlebells", "beginner", "compound"], ["Cyclist Squat", "quadriceps", "body only", "beginner", "compound"], ["Sissy Squat", "quadriceps", "body only", "intermediate", "isolation"], ["Wall Sit", "quadriceps", "body only", "beginner", "isolation"], ["Spanish Squat (Band)", "quadriceps", "bands", "beginner", "isolation"], ["Terminal Knee Extension (Band)", "quadriceps", "bands", "beginner", "isolation"], ["Single-Leg Leg Extension", "quadriceps", "machine", "beginner", "isolation"], ["Single-Leg Leg Press", "quadriceps", "machine", "intermediate", "compound"], ["Zercher Squat", "quadriceps", "barbell", "expert", "compound"], ["Safety Bar Squat", "quadriceps", "barbell", "intermediate", "compound"], ["Pistol Squat to Box", "quadriceps", "body only", "expert", "compound"], ["Seated Leg Curl", "hamstrings", "machine", "beginner", "isolation"], ["Standing Single-Leg Curl", "hamstrings", "machine", "intermediate", "isolation"], ["Nordic Hamstring Curl", "hamstrings", "body only", "expert", "isolation"], ["Dumbbell Romanian Deadlift", "hamstrings", "dumbbell", "beginner", "compound"], ["Single-Leg Romanian Deadlift (Dumbbell)", "hamstrings", "dumbbell", "intermediate", "compound"], ["Glute-Ham Raise", "hamstrings", "machine", "expert", "compound"], ["Cable Pull-Through", "glutes", "cable", "beginner", "compound"], ["Hip Thrust Machine", "glutes", "machine", "beginner", "compound"], ["Barbell Hip Thrust", "glutes", "barbell", "intermediate", "compound"], ["Single-Leg Hip Thrust", "glutes", "body only", "intermediate", "compound"], ["Dumbbell Glute Bridge", "glutes", "dumbbell", "beginner", "compound"], ["Frog Pump", "glutes", "body only", "beginner", "isolation"], ["Cable Glute Kickback", "glutes", "cable", "beginner", "isolation"], ["Glute Kickback Machine", "glutes", "machine", "beginner", "isolation"], ["Reverse Hyperextension", "glutes", "machine", "intermediate", "compound"], ["Banded Lateral Walk", "abductors", "bands", "beginner", "isolation"], ["Hip Abduction Machine", "abductors", "machine", "beginner", "isolation"], ["Hip Adduction Machine", "adductors", "machine", "beginner", "isolation"], ["Copenhagen Plank", "adductors", "body only", "expert", "isolation"], ["45-Degree Back Extension", "lower back", "machine", "beginner", "isolation"], ["Bird Dog", "lower back", "body only", "beginner", "isolation"], ["Standing Calf Raise Machine", "calves", "machine", "beginner", "isolation"], ["Seated Calf Raise Machine", "calves", "machine", "beginner", "isolation"], ["Leg Press Calf Raise", "calves", "machine", "beginner", "isolation"], ["Donkey Calf Raise", "calves", "machine", "intermediate", "isolation"], ["Single-Leg Dumbbell Calf Raise", "calves", "dumbbell", "beginner", "isolation"], ["Tibialis Raise", "calves", "body only", "beginner", "isolation"], ["Machine Chest Press", "chest", "machine", "beginner", "compound"], ["Incline Machine Chest Press", "chest", "machine", "beginner", "compound"], ["Smith Machine Incline Press", "chest", "machine", "beginner", "compound"], ["Standing Cable Chest Press", "chest", "cable", "beginner", "compound"], ["Low-to-High Cable Fly", "chest", "cable", "beginner", "isolation"], ["High-to-Low Cable Fly", "chest", "cable", "beginner", "isolation"], ["Dumbbell Squeeze Press", "chest", "dumbbell", "beginner", "compound"], ["Dumbbell Floor Press", "chest", "dumbbell", "beginner", "compound"], ["Svend Press", "chest", "other", "beginner", "isolation"], ["Deficit Push-Up", "chest", "body only", "intermediate", "compound"], ["Archer Push-Up", "chest", "body only", "expert", "compound"], ["Chest-Supported T-Bar Row", "middle back", "machine", "beginner", "compound"], ["Chest-Supported Dumbbell Row", "middle back", "dumbbell", "beginner", "compound"], ["Seal Row", "middle back", "barbell", "intermediate", "compound"], ["Meadows Row", "lats", "barbell", "intermediate", "compound"], ["Single-Arm Cable Row", "lats", "cable", "beginner", "compound"], ["Machine High Row", "middle back", "machine", "beginner", "compound"], ["Neutral-Grip Lat Pulldown", "lats", "cable", "beginner", "compound"], ["Single-Arm Lat Pulldown", "lats", "cable", "intermediate", "compound"], ["Straight-Arm Pulldown", "lats", "cable", "beginner", "isolation"], ["Inverted Row", "middle back", "body only", "beginner", "compound"], ["Assisted Pull-Up Machine", "lats", "machine", "beginner", "compound"], ["Cable Face Pull", "shoulders", "cable", "beginner", "isolation"], ["Reverse Pec Deck", "shoulders", "machine", "beginner", "isolation"], ["Cable Rear Delt Fly", "shoulders", "cable", "beginner", "isolation"], ["Machine Shrug", "traps", "machine", "beginner", "isolation"], ["Cable Shrug", "traps", "cable", "beginner", "isolation"], ["Dumbbell Back Extension", "lower back", "body only", "beginner", "isolation"], ["Cable Lateral Raise", "shoulders", "cable", "beginner", "isolation"], ["Machine Lateral Raise", "shoulders", "machine", "beginner", "isolation"], ["Leaning Dumbbell Lateral Raise", "shoulders", "dumbbell", "intermediate", "isolation"], ["Machine Shoulder Press", "shoulders", "machine", "beginner", "compound"], ["Z Press", "shoulders", "barbell", "expert", "compound"], ["Half-Kneeling Landmine Press", "shoulders", "barbell", "intermediate", "compound"], ["Pike Push-Up", "shoulders", "body only", "intermediate", "compound"], ["Cable Front Raise", "shoulders", "cable", "beginner", "isolation"], ["Bayesian Cable Curl", "biceps", "cable", "intermediate", "isolation"], ["Spider Curl", "biceps", "dumbbell", "intermediate", "isolation"], ["Cable Rope Hammer Curl", "biceps", "cable", "beginner", "isolation"], ["Preacher Curl Machine", "biceps", "machine", "beginner", "isolation"], ["Overhead Cable Triceps Extension", "triceps", "cable", "beginner", "isolation"], ["Rope Triceps Pushdown", "triceps", "cable", "beginner", "isolation"], ["Single-Arm Cable Pushdown", "triceps", "cable", "beginner", "isolation"], ["JM Press", "triceps", "barbell", "expert", "compound"], ["Triceps Dip Machine", "triceps", "machine", "beginner", "compound"], ["Close-Grip Push-Up", "triceps", "body only", "beginner", "compound"], ["Dumbbell Skull Crusher", "triceps", "dumbbell", "intermediate", "isolation"], ["Cable Wrist Curl", "forearms", "cable", "beginner", "isolation"], ["EZ-Bar Reverse Curl", "forearms", "e-z curl bar", "beginner", "isolation"], ["Dumbbell Farmer Carry", "forearms", "dumbbell", "beginner", "compound"], ["Cable Crunch", "abdominals", "cable", "beginner", "isolation"], ["Hanging Knee Raise", "abdominals", "body only", "beginner", "isolation"], ["Ab Wheel Rollout", "abdominals", "other", "intermediate", "compound"], ["Pallof Press", "abdominals", "cable", "beginner", "isolation"], ["Dead Bug", "abdominals", "body only", "beginner", "isolation"], ["Hollow Body Hold", "abdominals", "body only", "intermediate", "isolation"], ["Side Plank", "abdominals", "body only", "beginner", "isolation"], ["Reverse Crunch", "abdominals", "body only", "beginner", "isolation"], ["Decline Sit-Up", "abdominals", "body only", "intermediate", "isolation"], ["Cable Woodchop", "abdominals", "cable", "beginner", "isolation"], ["Ab Crunch Machine", "abdominals", "machine", "beginner", "isolation"], ["Dragon Flag", "abdominals", "body only", "expert", "compound"], ["Suitcase Carry", "abdominals", "dumbbell", "beginner", "compound"], ["Plank Shoulder Tap", "abdominals", "body only", "beginner", "compound"], ["Bicycle Crunch", "abdominals", "body only", "beginner", "isolation"], ["Neutral-Grip Machine Chest Press", "chest", "machine", "beginner", "compound"], ["Neutral-Grip Incline Machine Press", "chest", "machine", "beginner", "compound"], ["Neutral-Grip Dumbbell Bench Press", "chest", "dumbbell", "beginner", "compound"], ["Neutral-Grip Dumbbell Incline Press", "chest", "dumbbell", "beginner", "compound"], ["Neutral-Grip Machine Shoulder Press", "shoulders", "machine", "beginner", "compound"], ["Neutral-Grip Dumbbell Shoulder Press", "shoulders", "dumbbell", "beginner", "compound"], ["Neutral-Grip Seated Cable Row", "middle back", "cable", "beginner", "compound"], ["Neutral-Grip Machine Row", "middle back", "machine", "beginner", "compound"], ["Neutral-Grip Machine Pulldown", "lats", "machine", "beginner", "compound"], ["Neutral-Grip Pull-Up", "lats", "body only", "intermediate", "compound"], ["Neutral-Grip Cable Triceps Pushdown", "triceps", "cable", "beginner", "isolation"], ["Chest-Supported Machine Row", "middle back", "machine", "beginner", "compound"], ["Single-Leg Glute Bridge", "glutes", "body only", "beginner", "compound"], ["Machine Hip Extension (Glute Drive)", "glutes", "machine", "beginner", "compound"], ["Cable Hamstring Curl", "hamstrings", "cable", "beginner", "isolation"], ["Stability Ball Hamstring Curl", "hamstrings", "body only", "beginner", "isolation"]];
+const EXTRA_C=[["Assault Bike", "machine", "beginner"], ["Ski Erg", "machine", "intermediate"], ["Sled Push", "other", "intermediate"], ["Battle Ropes", "other", "intermediate"], ["Incline Treadmill Walk", "machine", "beginner"], ["Stair Climber Machine", "machine", "beginner"], ["Rowing Machine Intervals", "machine", "intermediate"], ["Elliptical Cross Trainer", "machine", "beginner"], ["Stationary Bike (Zone 2)", "machine", "beginner"], ["Jump Rope", "other", "beginner"], ["Shadow Boxing", "body only", "beginner"], ["Jumping Jacks", "body only", "beginner"], ["Burpees", "body only", "intermediate"], ["High Knees", "body only", "beginner"], ["Mountain Climbers (Cardio)", "body only", "beginner"], ["Skater Hops", "body only", "intermediate"]];
+const NOT_GYM=/swim|outdoor|trail|hik|kayak|canoe|paddl|surf|snowshoe|sail|rock climb|skiing|cross.?country|skating|^bicycling$|^jogging$|^running$|^walking$/i;
+function mergeExtra(db){
+  const seen=new Set(db.map(e=>nrm(e.name))), out=[];
+  for(const [name,muscle,equipment,level,mechanic] of EXTRA_S){const k=nrm(name);if(seen.has(k))continue;seen.add(k);out.push({id:'x_'+k.replace(/[^a-z0-9]+/g,'_'),name,primaryMuscles:[muscle],equipment,category:'strength',level,mechanic,images:[],extra:true});}
+  for(const [name,equipment,level] of EXTRA_C){const k=nrm(name);if(seen.has(k))continue;seen.add(k);out.push({id:'x_'+k.replace(/[^a-z0-9]+/g,'_'),name,primaryMuscles:['quadriceps'],equipment,category:'cardio',level,mechanic:null,images:[],extra:true});}
+  return [...db,...out].filter(e=>e.category!=='cardio'||!NOT_GYM.test((e.name||'').trim()));
+}
+
+// ---------- Algorithme de génération (le même que dans l'app) ----------
+const SL=(mech,...muscles)=>({mech,muscles}), SLH=(mech,hint,...muscles)=>({mech,muscles,hint});
+const T_PUSH={name:'Poussée',focus:'pectoraux, épaules, triceps',slots:[SL('compound','chest'),SL('compound','shoulders'),SL('compound','chest'),SL('isolation','triceps'),SLH('isolation','épaules latérales','shoulders'),SL('isolation','chest'),SL('compound','triceps'),SL('isolation','triceps'),SL('any','chest'),SL('any','shoulders')]};
+const T_PULL={name:'Tirage',focus:'dos, biceps, épaules arrière',slots:[SL('compound','lats'),SL('compound','middle back'),SL('compound','lats','middle back'),SL('isolation','biceps'),SLH('isolation','deltoïdes postérieurs (face pull, oiseau)','shoulders'),SL('any','traps'),SL('isolation','biceps'),SL('isolation','lats'),SL('any','middle back'),SL('isolation','lower back')]};
+const T_LEGS={name:'Jambes',focus:'quadriceps, ischio-jambiers, fessiers, mollets',legs:true,slots:[SL('compound','quadriceps'),SL('compound','hamstrings','glutes'),SL('compound','glutes','quadriceps'),SL('isolation','hamstrings'),SL('isolation','quadriceps'),SL('isolation','calves'),SL('any','glutes'),SL('any','adductors','abductors'),SL('compound','quadriceps'),SL('isolation','calves')]};
+const T_LOWER={...T_LEGS,name:'Bas du corps'};
+const T_UPPER={name:'Haut du corps',focus:'pectoraux, dos, épaules, bras',slots:[SL('compound','chest'),SL('compound','lats'),SL('compound','shoulders'),SL('compound','middle back'),SL('isolation','biceps'),SL('isolation','triceps'),SL('isolation','shoulders'),SL('any','chest'),SL('any','lats','middle back'),SL('any','traps')]};
+const T_FULL={name:'Corps complet',focus:'tout le corps',slots:[SL('compound','quadriceps'),SL('compound','chest'),SL('compound','lats','middle back'),SL('compound','hamstrings','glutes'),SL('compound','shoulders'),SL('isolation','biceps'),SL('isolation','triceps'),SL('any','abdominals'),SL('isolation','calves'),SL('any','glutes')]};
+const T_CHEST={name:'Pectoraux',focus:'pectoraux et triceps',slots:[SL('compound','chest'),SL('compound','chest'),SL('compound','chest'),SL('isolation','chest'),SL('isolation','chest'),SL('isolation','triceps'),SL('any','chest'),SL('isolation','triceps')]};
+const T_BACK={name:'Dos',focus:'dos et trapèzes',slots:[SL('compound','lats'),SL('compound','middle back'),SL('compound','lats'),SL('compound','middle back'),SL('isolation','lats'),SL('any','traps'),SL('isolation','lower back'),SLH('isolation','deltoïdes postérieurs','shoulders')]};
+const T_SHOULDERS={name:'Épaules',focus:'épaules et trapèzes',slots:[SL('compound','shoulders'),SLH('isolation','épaules latérales','shoulders'),SLH('isolation','deltoïdes postérieurs','shoulders'),SL('compound','shoulders'),SL('isolation','shoulders'),SL('any','traps'),SL('any','traps'),SL('any','shoulders')]};
+const T_ARMS={name:'Bras',focus:'biceps, triceps, avant-bras',slots:[SL('compound','triceps'),SL('isolation','biceps'),SL('isolation','triceps'),SL('isolation','biceps'),SL('isolation','triceps'),SL('isolation','biceps'),SL('any','forearms'),SL('any','forearms')]};
+const T_CORE={name:'Récupération active',focus:'gainage et mobilité',light:true,slots:[SL('any','abdominals'),SL('any','abdominals'),SL('any','abdominals'),SL('any','abdominals'),SL('isolation','lower back'),SL('isolation','glutes'),SL('isolation','abductors','adductors'),SL('any','abdominals')]};
+const SPLITS={2:[[T_FULL,T_FULL],[T_UPPER,T_LOWER]],3:[[T_PUSH,T_PULL,T_LEGS],[T_UPPER,T_LOWER,T_FULL],[T_FULL,T_FULL,T_FULL]],4:[[T_UPPER,T_LOWER,T_UPPER,T_LOWER],[T_PUSH,T_PULL,T_LEGS,T_UPPER],[T_CHEST,T_BACK,T_LEGS,T_SHOULDERS]],5:[[T_PUSH,T_PULL,T_LEGS,T_UPPER,T_LOWER],[T_CHEST,T_BACK,T_LEGS,T_SHOULDERS,T_ARMS],[T_UPPER,T_LOWER,T_PUSH,T_PULL,T_LEGS]],6:[[T_PUSH,T_PULL,T_LEGS,T_PUSH,T_PULL,T_LEGS],[T_CHEST,T_BACK,T_LEGS,T_SHOULDERS,T_ARMS,T_LOWER]],7:[[T_PUSH,T_PULL,T_LEGS,T_PUSH,T_PULL,T_LEGS,T_CORE],[T_UPPER,T_LOWER,T_PUSH,T_PULL,T_LEGS,T_ARMS,T_CORE]]};
+function shuf(arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function chooseSplit(n){const o=SPLITS[Math.min(7,Math.max(2,n))]||SPLITS[3];return o[Math.floor(Math.random()*o.length)];}
+function matchMech(e,mech){if(mech==='any')return true;if(mech==='compound')return e.mechanic==='compound';return e.mechanic!=='compound';}
+function slotCands(pool,slot,avoid,max=12){
+  const base=pool.filter(e=>slot.muscles.includes((e.primaryMuscles||[])[0]||''));
+  const typed=base.filter(e=>matchMech(e,slot.mech)), list=typed.length>=3?typed:base;
+  let fresh=list.filter(e=>!avoid.has(e.id)); if(fresh.length<3)fresh=list;
+  return shuf(fresh).slice(0,max);
+}
+function shiftReps(r,d){const m=r.match(/^(\d+)-(\d+)$/);return m?(parseInt(m[1],10)+d)+'-'+(parseInt(m[2],10)+d):r;}
+function schemeFor(goal,role,first,level,variant){
+  let sets=3,reps='8-12',rest=90;
+  if(goal==='Devenir plus fort'){if(role==='compound'){sets=first?5:4;reps=first?'3-5':'5-6';rest=first?180:150;}else if(role==='accessory'){sets=3;reps='8-10';rest=90;}else{sets=3;reps='10-12';rest=60;}}
+  else if(goal==='Perdre du gras'){if(role==='compound'){sets=3;reps='10-12';rest=60;}else if(role==='accessory'){sets=3;reps='12-15';rest=45;}else{sets=3;reps='15-20';rest=30;}}
+  else{if(role==='compound'){sets=first?4:3;reps=first?'6-10':'8-12';rest=first?120:90;}else if(role==='accessory'){sets=3;reps='10-12';rest=75;}else{sets=3;reps='12-15';rest=60;}}
+  if(level==='Débutant')sets=Math.max(2,sets-1);else if(level==='Avancé'&&role==='compound'&&first)sets+=1;
+  if(variant>0)reps=shiftReps(reps,goal==='Devenir plus fort'?1:2);
+  let tempo=role==='isolation'?'2-1-2':'3-1-1';
+  if(goal==='Devenir plus fort')tempo=role==='compound'?'2-1-1':role==='accessory'?'3-1-1':'2-1-2';else if(goal==='Perdre du gras')tempo='1-1-1';
+  return {sets,reps,rest,tempo};
+}
+const estMin=(sets,rest)=>(sets*(40+rest)+60)/60;
+function fitToBudget(slots,budget){
+  const total=()=>slots.reduce((a,s)=>a+estMin(s.sets,s.rest),0);
+  const cutRest=(fl)=>{let g=0;while(total()>budget&&g++<80){let ch=false;for(const s of slots){if(total()<=budget)break;const f=fl(s);if(s.rest>f){s.rest=Math.max(f,s.rest-15);ch=true;}}if(!ch)break;}};
+  const cutSets=(fl)=>{let g=0;while(total()>budget&&g++<80){let ch=false;for(let i=slots.length-1;i>=0;i--){if(total()<=budget)break;if(slots[i].sets>fl(slots[i])){slots[i].sets-=1;ch=true;}}if(!ch)break;}};
+  cutRest(s=>s.role==='compound'?90:45);cutSets(s=>s.role==='compound'?3:2);cutRest(()=>45);cutSets(()=>2);
+}
+function cardioMinutes(minutes,goal,light){
+  if(light)return Math.min(20,Math.max(5,Math.round((minutes*0.35)/5)*5));
+  let m=Math.round((minutes*0.2)/5)*5;m=Math.min(25,Math.max(5,m));if(goal==='Perdre du gras')m=Math.min(30,m+5);return m;
+}
+function genPool(all,gear,level){
+  const levels=level==='Débutant'?['beginner']:level==='Intermédiaire'?['beginner','intermediate']:['beginner','intermediate','expert'];
+  return all.filter(e=>{if(e.category!=='strength')return false;if(!levels.includes(e.level))return false;
+    if(gear==='Poids du corps')return e.equipment==='body only';
+    if(gear==='Haltères seulement')return e.equipment==='dumbbell'||e.equipment==='body only';
+    return e.equipment!=='foam roll';});
+}
+function genCardio(all,gear){
+  const c=all.filter(e=>e.category==='cardio');if(gear==='Gym complet')return c;
+  const l=c.filter(e=>!e.equipment||e.equipment==='body only'||e.equipment==='other');return l.length?l:c;
+}
+const HOLD_RE=/plank|\bhold\b|wall sit|carry|dead bug|bird dog/i;
+function generateProgram(all,{goal,days,level,gear,minutes}){
+  const pool=genPool(all,gear,level); if(pool.length<10)throw new Error("Pas assez d'exercices pour ces choix.");
+  const cardioPool=genCardio(all,gear), templates=chooseSplit(days);
+  const seen={},tot={};templates.forEach(t=>{tot[t.name]=(tot[t.name]||0)+1;});
+  const avoid=new Set(),cardioUsed=new Set(),used=new Set(),out=[];
+  templates.forEach((tpl,di)=>{
+    const variant=seen[tpl.name]||0;seen[tpl.name]=variant+1;
+    const suffix=tot[tpl.name]>1?' '+String.fromCharCode(65+variant):'';
+    const name='Jour '+(di+1)+' – '+tpl.name+suffix+' ('+tpl.focus+')';
+    const cardioMin=cardioMinutes(minutes,goal,tpl.light), absCount=tpl.legs?(minutes<=45?1:2):0, absScheme={sets:3,reps:'12-20',rest:45};
+    const budget=minutes-5-cardioMin-absCount*estMin(absScheme.sets,absScheme.rest);
+    const chosen=[];let usedT=0,firstDone=false;
+    for(const slot of tpl.slots){
+      if(chosen.length>=10)break;
+      const role=slot.mech==='compound'?'compound':slot.mech==='isolation'?'isolation':'accessory';
+      const first=role==='compound'&&!firstDone, sc=schemeFor(goal,role,first,level,variant), t=estMin(sc.sets,sc.rest);
+      if(chosen.length>=3&&usedT+t>budget)break;
+      if(first)firstDone=true; chosen.push({slot,role,...sc,cands:[]}); usedT+=t;
+    }
+    fitToBudget(chosen,budget);
+    for(let k=0;k<absCount;k++)chosen.push({slot:SL('isolation','abdominals'),role:'isolation',sets:absScheme.sets,reps:absScheme.reps,rest:absScheme.rest,tempo:'2-1-2',cands:[]});
+    for(const sp of chosen){sp.cands=slotCands(pool,sp.slot,avoid);sp.cands.forEach(e=>avoid.add(e.id));}
+    const exs=[];
+    for(const sp of chosen){
+      let e=sp.cands.find(c=>!used.has(c.id))||pool.find(c=>sp.slot.muscles.includes((c.primaryMuscles||[])[0]||'')&&!used.has(c.id));
+      if(!e)continue; used.add(e.id); const hold=HOLD_RE.test(e.name);
+      exs.push({exId:e.id,name:e.name,muscle:(e.primaryMuscles||[]).join(', '),equipment:e.equipment||'',img:(e.images&&e.images[0])||'',sets:String(sp.sets),reps:hold?'30-45 s':sp.reps,tempo:hold?'':sp.tempo,rest:String(sp.rest),weight:'',note:''});
+    }
+    const fresh=cardioPool.filter(e=>!cardioUsed.has(e.id)), cc=shuf(fresh.length?fresh:cardioPool)[0];
+    if(cc){cardioUsed.add(cc.id);exs.push({exId:cc.id,name:cc.name,muscle:(cc.primaryMuscles||[]).join(', '),equipment:cc.equipment||'',img:(cc.images&&cc.images[0])||'',sets:'1',reps:cardioMin+' min',tempo:'',rest:'0',weight:'',note:'Cardio'});}
+    out.push({name,note:tpl.focus,exercises:exs});
+  });
+  return out;
+}
+function genForm(pid,done){
+  const TIMES=[['30 min',30],['45 min',45],['1 h',60],['1 h 15',75],['1 h 30',90],['1 h 45',105],['2 h',120]];
+  const opt=(a,sel)=>a.map(x=>`<option ${x===sel?'selected':''}>${x}</option>`).join('');
+  const o=modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">⚙️ Générer un programme</h2><button class="btn sm" id="gx">✕</button></div>
+   <div class="muted">Le même algorithme que dans l'app: il choisit les exercices muscle par muscle, avec séries, répétitions et repos selon l'objectif, le niveau et la durée.</div>
+   <div class="row" style="flex-wrap:wrap"><label class="muted" style="flex:1;min-width:180px">Objectif<select id="g1" style="width:100%">${opt(['Prendre du muscle','Devenir plus fort','Perdre du gras'])}</select></label>
+   <label class="muted" style="flex:1;min-width:120px">Jours / semaine<select id="g2" style="width:100%">${opt(['2','3','4','5','6','7'],'4')}</select></label></div>
+   <div class="row" style="flex-wrap:wrap"><label class="muted" style="flex:1;min-width:180px">Niveau<select id="g3" style="width:100%">${opt(['Débutant','Intermédiaire','Avancé'],'Intermédiaire')}</select></label>
+   <label class="muted" style="flex:1;min-width:180px">Matériel<select id="g4" style="width:100%">${opt(['Gym complet','Haltères seulement','Poids du corps'])}</select></label>
+   <label class="muted" style="flex:1;min-width:120px">Durée<select id="g5" style="width:100%">${TIMES.map(t=>`<option value="${t[1]}" ${t[1]===60?'selected':''}>${t[0]}</option>`).join('')}</select></label></div>
+   <label class="muted">Pour qui<select id="g6" style="width:100%"><option value="">Aucun profil (modèle)</option>${PROFS.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+   <div class="row" style="justify-content:flex-end"><button class="btn" id="gc">Annuler</button><button class="btn pri" id="gg">Générer</button></div>`);
+  const q=k=>o.querySelector(k); q('#gx').onclick=q('#gc').onclick=()=>o.remove();
+  q('#gg').onclick=async()=>{
+    try{
+      if(!LIB.length)await loadLib();
+      const all=LIB;
+      const o2={goal:q('#g1').value,days:parseInt(q('#g2').value,10),level:q('#g3').value,gear:q('#g4').value,minutes:parseInt(q('#g5').value,10)};
+      const dys=generateProgram(all,o2); if(!dys.length||dys.every(d=>!d.exercises.length))throw new Error('Programme vide, réessaie.');
+      const pf=q('#g6').value||null;
+      const {data:d,error:e}=await sb.from('programs').insert({name:o2.goal+' · '+o2.days+' jours · '+o2.level+' (algorithme)',notes:"Généré par l'algorithme: "+o2.gear+', '+o2.minutes+' min',profile_id:pf,is_active:false,data:{days:dys}}).select().single();
+      if(e)throw new Error(e.message);
+      o.remove();toast('Programme généré ✓');openEd(d);
+    }catch(e){toast(e.message||String(e));}
+  };
+}
+
 async function pageCustom(){
   const {data,error}=await sb.from('custom_exercises').select('*').order('created_at',{ascending:false});
   $('#page').innerHTML='<div class="row" style="justify-content:space-between"><h1 class="t">Mes exercices</h1><button class="btn pri" id="ne">+ Créer un exercice</button></div>'+(error?'<div style="color:var(--red)">'+esc(error.message)+'</div>':(data.length?'<div>'+data.map(c=>`<div class="lr">${(()=>{const th=c.image_url||(ytId(c.video_url)?'https://img.youtube.com/vi/'+ytId(c.video_url)+'/mqdefault.jpg':'');return th?`<img src="${esc(th)}" style="width:64px;height:40px;object-fit:cover;border-radius:8px;flex:none" alt="">`:''})()}<div class="lm"><b>${esc(c.name)}</b><div class="muted">${esc((c.muscles||[]).join(', '))} ${esc(c.equipment||'')}${ytId(c.video_url)||c.video_file?'':' · Pas de vidéo'}</div></div><div class="la">${ytId(c.video_url)||c.video_file?`<button class="btn sm" data-v="${c.id}">▶ Vidéo</button>`:''}<button class="btn sm" data-e="${c.id}">Modifier</button><button class="btn sm del ic" data-x="${c.id}" title="Supprimer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2'/><path d='M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6'/><path d='M10 11v6M14 11v6'/></svg></button></div></div>`).join('')+'</div>':'<div class="muted">Aucun exercice personnalisé.</div>'));
