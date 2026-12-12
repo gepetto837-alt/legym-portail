@@ -216,9 +216,11 @@ function renderLib(reset){
 // ---------- Aujourd'hui ----------
 async function pageToday(){
   $('#page').innerHTML='<h1 class="t">Aujourd\'hui</h1><div class="muted">Chargement…</div>';
-  const {data,error}=await sb.from('workout_logs').select('*').order('done_at',{ascending:false}).limit(50);
+  await loadProfs();
+  const {data,error}=await sb.from('workout_logs').select('*').order('done_at',{ascending:false}).limit(100);
   if(error){$('#page').innerHTML='<h1 class="t">Aujourd\'hui</h1><div style="color:var(--red)">'+esc(error.message)+'</div>';return;}
-  $('#page').innerHTML='<h1 class="t">Séances terminées</h1>'+(data.length?'<div class="grid">'+data.map(l=>`<div class="card"><b>${esc(l.day_name||'Séance')}</b> <span class="badge">terminée</span><div class="muted">${new Date(l.done_at).toLocaleString('fr-CA')}</div><div>${l.duration_min??'–'} min · effort ${l.rpe??'–'}/10 · ≈ ${l.kcal??'–'} kcal</div></div>`).join('')+'</div>':'<div class="muted">Aucune séance reçue de l\'app pour l\'instant.</div>');
+  const row=l=>{const who=l.profile_id?profName(l.profile_id):'';return `<div class="lr"><div class="lm"><b>${esc(l.day_name||'Séance')}</b> <span class="badge">terminée</span><div class="muted">${who?esc(who)+' · ':''}${new Date(l.done_at).toLocaleString('fr-CA',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}</div></div><div class="la muted" style="gap:14px"><span>⏱ ${l.duration_min??'–'} min</span><span>💪 effort ${l.rpe??'–'}/10</span><span>🔥 ≈ ${l.kcal??'–'} kcal</span></div></div>`};
+  $('#page').innerHTML='<h1 class="t">Séances terminées</h1>'+(data.length?'<div>'+data.map(row).join('')+'</div>':'<div class="muted">Aucune séance reçue de l\'app pour l\'instant.</div>');
 }
 
 // ---------- Programmes ----------
