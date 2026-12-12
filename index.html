@@ -311,11 +311,31 @@ async function pageProfile(id){
    <label class="muted">Notes<textarea id="pno" rows="3" style="width:100%">${esc(x.notes)}</textarea></label>
    <label class="row"><input type="checkbox" id="pme" ${x.is_me?'checked':''}> C'est moi (profil de l'iPhone)</label>
    <div class="row"><button class="btn pri" id="psv">Enregistrer</button><button class="btn del" id="pdl">Supprimer le profil</button></div></div>
+  <div id="acc"></div>
   <div class="row" style="justify-content:space-between"><h2 style="margin:0">Programmes</h2><div class="row"><button class="btn" id="pim">⬇ Importer (coller du texte)</button><button class="btn pri" id="pnp">+ Programme pour ${esc(x.name)}</button></div></div>
   <div class="grid" style="margin-top:12px">${(pr||[]).map(p=>`<div class="card"><b>${esc(p.name)}</b> ${p.is_active?'<span class="badge">actif sur l\'iPhone</span>':'<span class="badge" style="background:rgba(154,160,172,.15);color:var(--muted)">brouillon</span>'}<div class="muted">${(p.data.days||[]).length} jour(s)</div><div class="row" style="margin-top:8px"><button class="btn sm" data-o="${p.id}">Ouvrir</button></div></div>`).join('')||'<div class="muted">Aucun programme pour cette personne.</div>'}</div>
   <div class="row" style="justify-content:space-between;margin-top:22px"><h2 style="margin:0">Nutrition</h2><div class="row"><button class="btn" id="nim">⬇ Importer un plan existant</button><button class="btn pri" id="nnw">+ Plan de nutrition pour ${esc(x.name)}</button></div></div>
   <div class="grid" style="margin-top:12px">${(np||[]).map(p=>{const t=p.targets||{};return `<div class="card"><b>${esc(p.name)}</b> ${p.is_active?'<span class="badge">actif</span>':'<span class="badge" style="background:rgba(154,160,172,.15);color:var(--muted)">brouillon</span>'}<div class="muted">${(p.data.days||[]).length} journée(s) · cible ${t.kcal||'–'} Cal.</div><div class="row" style="margin-top:8px"><button class="btn sm" data-no="${p.id}">Ouvrir</button></div></div>`}).join('')||'<div class="muted">Aucun plan de nutrition pour cette personne.</div>'}</div>`;
   $('#bk0').onclick=pageContacts;
+  const genPw=()=>{const A='abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';const r=new Uint32Array(10);crypto.getRandomValues(r);return [...r].map(n=>A[n%A.length]).join('')};
+  const callFn=async(body)=>{const {data,error}=await sb.functions.invoke('gerer-client',{body});
+    if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(e){}throw new Error(m)}
+    if(data&&data.error)throw new Error(data.error);return data};
+  const drawAcc=()=>{
+    const el=$('#acc');
+    if(x.user_id){
+      el.innerHTML=`<div class="card" style="margin:0 0 18px;max-width:640px;display:grid;gap:8px"><b>📱 Accès à l'application <span class="badge">actif</span></b><div class="muted">Courriel de connexion: ${esc(x.email||'')}</div><div class="row"><button class="btn sm" id="acr">Nouveau mot de passe</button><button class="btn sm del" id="acd">Retirer l'accès</button></div><div id="acm"></div></div>`;
+      $('#acr').onclick=async()=>{const pw=genPw();try{await callFn({action:'reset',profile_id:id,password:pw});$('#acm').innerHTML=`<div class="card" style="background:var(--card2)">Nouveau mot de passe: <b style="user-select:all">${esc(pw)}</b><div class="muted">Note-le et donne-le au client. Il ne sera plus affiché.</div></div>`}catch(e){toast(e.message)}};
+      $('#acd').onclick=async()=>{if(!confirm('Retirer l\'accès de '+x.name+' ? Son compte sera supprimé (ses messages restent).'))return;try{await callFn({action:'remove',profile_id:id,password:genPw()});x.user_id=null;drawAcc();toast('Accès retiré')}catch(e){toast(e.message)}};
+    }else{
+      el.innerHTML=`<div class="card" style="margin:0 0 18px;max-width:640px;display:grid;gap:8px"><b>📱 Accès à l'application</b><div class="muted">Crée un accès pour que ${esc(x.name)} se connecte dans l'app (Portail), reçoive son programme et t'écrive.</div><label class="muted">Courriel du client<input id="ace" value="${esc(x.email||'')}" style="width:100%" type="email"></label><label class="muted">Mot de passe (8 caractères ou plus)<div class="row"><input id="acp" value="${genPw()}" style="flex:1"><button class="btn sm" id="acg">Autre</button></div></label><div class="row"><button class="btn pri" id="acc1">Créer l'accès</button></div><div id="acm"></div></div>`;
+      $('#acg').onclick=()=>{$('#acp').value=genPw()};
+      $('#acc1').onclick=async()=>{const em=$('#ace').value.trim(),pw=$('#acp').value;$('#acc1').disabled=true;
+        try{await callFn({action:'create',profile_id:id,email:em,password:pw});x.user_id='x';x.email=em;
+          drawAcc();$('#acm').innerHTML=`<div class="card" style="background:var(--card2)">✓ Accès créé. Donne ceci au client:<br>Courriel: <b style="user-select:all">${esc(em)}</b><br>Mot de passe: <b style="user-select:all">${esc(pw)}</b><div class="muted">Dans l'app: tuile « Portail » → se connecter. Le mot de passe ne sera plus affiché.</div></div>`}
+        catch(e){toast(e.message);$('#acc1').disabled=false}};
+    }};
+  drawAcc();
   $('#psv').onclick=async()=>{const me=$('#pme').checked;if(me)await sb.from('profiles').update({is_me:false}).neq('id',id);const {error:e}=await sb.from('profiles').update({name:$('#pnm').value,email:$('#pem').value,goal:$('#pgo').value,notes:$('#pno').value,is_me:me}).eq('id',id);toast(e?e.message:'Enregistré ✓')};
   $('#pdl').onclick=async()=>{if(!confirm('Supprimer ce profil ? Ses programmes restent, sans profil.'))return;await sb.from('profiles').delete().eq('id',id);pageContacts()};
   $('#pnp').onclick=async()=>{const n=prompt('Nom du programme ?');if(!n)return;const {data:d,error:e}=await sb.from('programs').insert({name:n,profile_id:id,data:{days:[{name:'Jour 1',note:'',exercises:[]}]}}).select().single();if(e)return toast(e.message);backTo={pid:id,profile:true};openEd(d)};
