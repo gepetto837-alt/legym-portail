@@ -247,10 +247,10 @@ async function pageMessages(sel){
   }
   function drawList(){
     const q=nrm($('#msq').value).trim();
-    const info=PROFS.filter(x=>!x.is_me).map(x=>{const L=ALL.filter(m=>m.profile_id===x.id);return {x,last:L[L.length-1],un:L.filter(m=>m.sender==='client'&&!m.read_at).length}});
+    const info=PROFS.map(x=>{const L=ALL.filter(m=>m.profile_id===x.id);return {x,last:L[L.length-1],un:L.filter(m=>m.sender==='client'&&!m.read_at).length}});
     info.sort((a,b)=>(b.last?+new Date(b.last.created_at):0)-(a.last?+new Date(a.last.created_at):0));
     const L=info.filter(i=>!q||nrm(i.x.name).includes(q));
-    $('#ml').innerHTML=L.map(i=>`<div class="mi ${i.x.id===MSEL?'on':''}" data-m="${i.x.id}"><div class="n"><span>${esc(i.x.name)}</span>${i.un?`<span class="mb" style="display:inline-block">${i.un}</span>`:''}</div><div class="l">${i.last?(i.last.sender==='coach'?'Toi: ':'')+esc(i.last.body):'Aucun message'}</div></div>`).join('')||'<div class="muted">Aucun contact.</div>';
+    $('#ml').innerHTML=L.map(i=>`<div class="mi ${i.x.id===MSEL?'on':''}" data-m="${i.x.id}"><div class="n"><span>${esc(i.x.name)}${i.x.is_me?' <span class="muted" style="font-weight:400">(moi)</span>':''}</span>${i.un?`<span class="mb" style="display:inline-block">${i.un}</span>`:''}</div><div class="l">${i.last?(i.last.sender==='coach'?'Toi: ':'')+esc(i.last.body):'Aucun message'}</div></div>`).join('')||'<div class="muted">Aucun contact.</div>';
     document.querySelectorAll('[data-m]').forEach(el=>el.onclick=()=>{MSEL=el.dataset.m;lastSig='';openThread()});
   }
   function threadHtml(L){
@@ -291,7 +291,7 @@ async function pageContacts(){
   PROFS=data;
   const {data:pr}=await sb.from('programs').select('id,profile_id,is_active');
   const cnt=(id)=>(pr||[]).filter(x=>x.profile_id===id).length;
-  const card=(x)=>`<div class="card"><b>${esc(x.name)}</b> ${x.is_me?'<span class="badge">moi</span>':''}<div class="muted">${esc(x.goal||'Aucun objectif')}</div><div class="muted">${cnt(x.id)} programme(s)</div><div class="row" style="margin-top:10px"><button class="btn sm" data-v="${x.id}">Ouvrir le profil</button>${x.is_me?'':`<button class="btn sm" data-msg="${x.id}">💬 Message</button>`}</div></div>`;
+  const card=(x)=>`<div class="card"><b>${esc(x.name)}</b> ${x.is_me?'<span class="badge">moi</span>':''}<div class="muted">${esc(x.goal||'Aucun objectif')}</div><div class="muted">${cnt(x.id)} programme(s)</div><div class="row" style="margin-top:10px"><button class="btn sm" data-v="${x.id}">Ouvrir le profil</button><button class="btn sm" data-msg="${x.id}">💬 Message</button></div></div>`;
   $('#page').innerHTML='<div class="row" style="justify-content:space-between"><h1 class="t">Contacts</h1><button class="btn pri" id="nc">+ Créer un profil</button></div><input id="cs" placeholder="🔍 Rechercher un contact (nom, courriel, objectif)…" style="width:100%;max-width:520px;margin-bottom:14px"><div id="cl"></div>';
   const draw=()=>{const q=nrm($('#cs').value).trim();const L=data.filter(x=>!q||nrm([x.name,x.email,x.goal,x.notes].join(' ')).includes(q));
     $('#cl').innerHTML=L.length?'<div class="grid">'+L.map(card).join('')+'</div>':'<div class="muted">'+(data.length?'Aucun contact trouvé.':'Aucun profil. Crée-toi un profil pour commencer.')+'</div>';
