@@ -60,6 +60,17 @@ h1.t{margin:0 0 16px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .tab{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
 .tab.on{background:var(--accent);border-color:var(--accent);font-weight:700}
+.ct{display:grid;grid-template-columns:minmax(180px,1.2fr) minmax(170px,1.5fr) minmax(170px,1.5fr) 130px minmax(120px,1fr) 84px;gap:14px;align-items:center}
+.cth{padding:0 16px 8px;color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.ctr{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:8px}
+.ctr:hover{border-color:var(--accent)}
+.av{width:40px;height:40px;border-radius:50%;background:rgba(47,111,168,.28);color:var(--sky);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:4px 11px;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.add{border-style:dashed;color:var(--sky);border-color:var(--accent)}
+.chip.on{border-color:var(--ok)}
+.chip:hover{border-color:var(--accent)}
+@media(max-width:900px){.ct{grid-template-columns:1fr 1fr}.cth{display:none}}
 .mb{display:none;background:var(--red);color:#fff;border-radius:999px;padding:1px 7px;font-size:12px;font-weight:700;margin-left:4px}
 .mw{display:flex;gap:14px;height:calc(100vh - 90px)}
 .ml{width:290px;flex:none;display:flex;flex-direction:column;gap:8px;min-height:0}
@@ -289,13 +300,29 @@ async function pageContacts(){
   const {data,error}=await sb.from('profiles').select('*').order('created_at');
   if(error){$('#page').innerHTML='<h1 class="t">Contacts</h1><div style="color:var(--red)">'+esc(error.message)+'<br>As-tu lancé le SQL « profils » dans Supabase ?</div>';return;}
   PROFS=data;
-  const {data:pr}=await sb.from('programs').select('id,profile_id,is_active');
-  const cnt=(id)=>(pr||[]).filter(x=>x.profile_id===id).length;
-  const card=(x)=>`<div class="card"><b>${esc(x.name)}</b> ${x.is_me?'<span class="badge">moi</span>':''}<div class="muted">${esc(x.goal||'Aucun objectif')}</div><div class="muted">${cnt(x.id)} programme(s)</div><div class="row" style="margin-top:10px"><button class="btn sm" data-v="${x.id}">Ouvrir le profil</button><button class="btn sm" data-msg="${x.id}">💬 Message</button></div></div>`;
-  $('#page').innerHTML='<div class="row" style="justify-content:space-between"><h1 class="t">Contacts</h1><button class="btn pri" id="nc">+ Créer un profil</button></div><input id="cs" placeholder="🔍 Rechercher un contact (nom, courriel, objectif)…" style="width:100%;max-width:520px;margin-bottom:14px"><div id="cl"></div>';
+  const {data:pr}=await sb.from('programs').select('*').order('updated_at',{ascending:false});
+  const {data:npl}=await sb.from('nutrition_plans').select('*').order('updated_at',{ascending:false});
+  const {data:um}=await sb.from('messages').select('profile_id').eq('sender','client').is('read_at',null);
+  const unread=(id)=>(um||[]).filter(m=>m.profile_id===id).length;
+  const ini=(n)=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  const row=(x)=>{
+    const P=(pr||[]).filter(p=>p.profile_id===x.id), N=(npl||[]).filter(p=>p.profile_id===x.id), u=unread(x.id);
+    return `<div class="ctr ct"><div class="row" style="flex-wrap:nowrap;min-width:0"><div class="av">${esc(ini(x.name))}</div><div style="min-width:0"><b>${esc(x.name)}</b> ${x.is_me?'<span class="badge">moi</span>':''}<div class="muted" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.email||'')}</div></div></div>
+    <div class="chips">${P.map(p=>`<button class="chip ${p.is_active?'on':''}" data-po="${p.id}" title="${esc(p.name)}">${p.is_active?'● ':''}${esc(p.name)}</button>`).join('')}<button class="chip add" data-pa="${x.id}">+ Ajouter</button></div>
+    <div class="chips">${N.map(p=>`<button class="chip ${p.is_active?'on':''}" data-no2="${p.id}" title="${esc(p.name)}">${p.is_active?'● ':''}${esc(p.name)}</button>`).join('')}<button class="chip add" data-na="${x.id}">+ Ajouter</button></div>
+    <div><button class="btn sm" style="white-space:nowrap" data-msg="${x.id}">💬 Message${u?` <span class="mb" style="display:inline-block">${u}</span>`:''}</button></div>
+    <div class="muted" style="font-size:13px">${esc(x.goal||'—')}</div>
+    <div><button class="btn sm" data-v="${x.id}">Ouvrir</button></div></div>`};
+  $('#page').innerHTML='<div class="row" style="justify-content:space-between"><h1 class="t">Contacts</h1><button class="btn pri" id="nc">+ Créer un profil</button></div><input id="cs" placeholder="🔍 Rechercher un contact (nom, courriel, objectif)…" style="width:100%;max-width:520px;margin-bottom:14px"><div class="ct cth"><div>Nom</div><div>Programmes</div><div>Plans de nutrition</div><div>Messagerie</div><div>Objectif</div><div></div></div><div id="cl"></div>';
   const draw=()=>{const q=nrm($('#cs').value).trim();const L=data.filter(x=>!q||nrm([x.name,x.email,x.goal,x.notes].join(' ')).includes(q));
-    $('#cl').innerHTML=L.length?'<div class="grid">'+L.map(card).join('')+'</div>':'<div class="muted">'+(data.length?'Aucun contact trouvé.':'Aucun profil. Crée-toi un profil pour commencer.')+'</div>';
-    document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>pageProfile(b.dataset.v));document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav[data-p]').forEach(n=>n.classList.toggle('on',n.dataset.p==='messages'));pageMessages(b.dataset.msg)});};
+    $('#cl').innerHTML=L.length?L.map(row).join(''):'<div class="muted">'+(data.length?'Aucun contact trouvé.':'Aucun profil. Crée-toi un profil pour commencer.')+'</div>';
+    document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>pageProfile(b.dataset.v));
+    document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav[data-p]').forEach(n=>n.classList.toggle('on',n.dataset.p==='messages'));pageMessages(b.dataset.msg)});
+    document.querySelectorAll('[data-po]').forEach(b=>b.onclick=()=>{backTo={contacts:true};openEd((pr||[]).find(p=>p.id===b.dataset.po))});
+    document.querySelectorAll('[data-no2]').forEach(b=>b.onclick=()=>{nFromProfile='__contacts__';openNEd((npl||[]).find(p=>p.id===b.dataset.no2))});
+    document.querySelectorAll('[data-pa]').forEach(b=>b.onclick=async()=>{const n=prompt('Nom du programme ?');if(!n)return;const {data:d,error:e}=await sb.from('programs').insert({name:n,profile_id:b.dataset.pa,data:{days:[{name:'Jour 1',note:'',exercises:[]}]}}).select().single();if(e)return toast(e.message);backTo={contacts:true};openEd(d)});
+    document.querySelectorAll('[data-na]').forEach(b=>b.onclick=async()=>{const n=prompt('Nom du plan de nutrition ?');if(!n)return;const {data:d,error:e}=await sb.from('nutrition_plans').insert({name:n,profile_id:b.dataset.na,targets:{kcal:2500,protein:180,carbs:280,fat:70},data:{days:[{name:'Journée 1',meals:DEFMEALS()}]}}).select().single();if(e)return toast(e.message);nFromProfile='__contacts__';openNEd(d)});
+  };
   $('#cs').oninput=draw; draw();
   $('#nc').onclick=async()=>{const n=prompt('Nom de la personne ?');if(!n)return;const me=!data.some(x=>x.is_me)&&confirm('Est-ce toi (le profil qui utilise l\'app sur l\'iPhone) ?');const {error:e}=await sb.from('profiles').insert({name:n,is_me:me});if(e)return toast(e.message);pageContacts()};
 }
@@ -409,7 +436,7 @@ function renderEd(){
   <div class="row" style="margin-bottom:10px"><input id="dn" value="${esc(d.name)}"><input id="dt" value="${esc(d.note||'')}" placeholder="Note de la séance" style="flex:1"><button class="btn sm" id="dc">Cloner la journée</button><button class="btn sm del" id="dd">Supprimer</button></div>
   ${d.exercises.length?d.exercises.map((x,i)=>`<div class="exr" draggable="true" data-row="${i}"><div class="row"><span class="grip" title="Glisser pour déplacer">⋮⋮</span>${x.img?`<img src="${esc(imgUrl(x.img))}" style="width:64px;height:48px;object-fit:cover;border-radius:8px;background:var(--card2)" alt="">`:''}<b style="flex:1">${i+1} – ${esc(x.name)}</b>${x.video?`<button class="btn sm" data-vp="${i}">▶ Vidéo</button>`:''}<button class="btn sm" data-vl="${i}" title="Lien YouTube">🔗</button><button class="btn sm" data-up="${i}">↑</button><button class="btn sm" data-dn="${i}">↓</button><button class="btn sm del" data-rm="${i}">✕</button></div><div class="muted">${esc(x.muscle||'')}</div>
   <div class="f">${[['sets','Séries'],['reps','Reps'],['tempo','Tempo'],['rest','Repos (s)'],['weight','Charge (lb)']].map(([k,l])=>`<label>${l}<input data-i="${i}" data-k="${k}" value="${esc(x[k])}"></label>`).join('')}<label style="flex:1">Note<input data-i="${i}" data-k="note" value="${esc(x.note||'')}" style="width:100%"></label></div></div>`).join(''):'<div class="muted">Aucun exercice. Ajoute-en depuis la bibliothèque à droite.</div>'}`;
-  $('#bk').onclick=()=>{$('#ed').style.display='none';$('#page').style.display='block';if(backTo&&backTo.profile)pageProfile(backTo.pid);else pagePrograms(backTo&&backTo.pid||'');};
+  $('#bk').onclick=()=>{$('#ed').style.display='none';$('#page').style.display='block';if(backTo&&backTo.contacts)pageContacts();else if(backTo&&backTo.profile)pageProfile(backTo.pid);else pagePrograms(backTo&&backTo.pid||'');};
   document.querySelectorAll('[data-vp]').forEach(b=>b.onclick=()=>{const x=d.exercises[+b.dataset.vp];showVideo(x.video,x.name)});
   document.querySelectorAll('[data-vl]').forEach(b=>b.onclick=()=>{const x=d.exercises[+b.dataset.vl];const u=prompt('Lien YouTube de la vidéo (laisse vide pour enlever) :',x.video||'');if(u===null)return;x.video=u.trim();renderEd()});
   $('#pcv').onclick=()=>copyToProfile('programs',cur);
@@ -530,7 +557,7 @@ function renderNEd(){
    ${m.items.map((it,ii)=>`<div class="irow"><b style="flex:1">${esc(it.name)}</b>${(+it.unit_g>0&&it.mode==='u')?`<input data-q="${mi}:${ii}" type="number" step="${stepU(it)}" min="0" value="${esc(it.n)}" style="width:70px"><select data-um="${mi}:${ii}"><option value="u" selected>${esc(it.unit_label)}</option><option value="g">g</option></select><span class="muted" data-ug="${mi}:${ii}">= ${r0(it.qty)} g</span>`:`<input data-q="${mi}:${ii}" type="number" value="${esc(it.qty)}" style="width:76px">${+it.unit_g>0?`<select data-um="${mi}:${ii}"><option value="u">${esc(it.unit_label)}</option><option value="g" selected>g</option></select>`:'<span class="muted">g</span>'}`}<span class="muted imac" data-im="${mi}:${ii}" style="min-width:300px;text-align:right"></span><button class="btn sm del" data-ix="${mi}:${ii}">✕</button></div>`).join('')||'<div class="muted" style="padding:8px 0">Glisse un aliment ici ou clique « + Ajouter » à droite.</div>'}
    </div>`).join('')}
   <button class="btn" id="nam">+ Repas</button>`;
-  $('#nbk').onclick=()=>{$('#ned').style.display='none';$('#page').style.display='block';if(nFromProfile){const f=nFromProfile;nFromProfile='';pageProfile(f)}else pageNutrition(nBack)};
+  $('#nbk').onclick=()=>{$('#ned').style.display='none';$('#page').style.display='block';if(nFromProfile){const f=nFromProfile;nFromProfile='';if(f==='__contacts__')pageContacts();else pageProfile(f)}else pageNutrition(nBack)};
   $('#ncv').onclick=()=>copyToProfile('nutrition_plans',NP);
   $('#npn').oninput=e=>NP.name=e.target.value;
   $('#npf').onchange=e=>NP.profile_id=e.target.value||null;
