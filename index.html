@@ -202,7 +202,7 @@ async function loadLib(){
     (data||[]).forEach(c=>LIB.push({id:'c_'+c.id,name:c.name,primaryMuscles:c.muscles,equipment:c.equipment,images:c.image_url?[c.image_url]:(ytId(c.video_url)?['https://img.youtube.com/vi/'+ytId(c.video_url)+'/mqdefault.jpg']:[]),custom:true,video:c.video_url||c.video_file||'',instructions:c.instructions||''}));
     const ms=[...new Set(LIB.flatMap(e=>e.primaryMuscles||[]))].sort();
     const es=[...new Set(LIB.map(e=>e.equipment).filter(Boolean))].sort();
-    $('#mus').innerHTML='<option value="">Tous les muscles</option>'+ms.map(m=>`<option>${esc(m)}</option>`).join('');
+    $('#mus').innerHTML='<option value="">Tous les muscles</option><option value="__cardio">🏃 Cardio</option>'+ms.map(m=>`<option>${esc(m)}</option>`).join('');
     $('#eq').innerHTML='<option value="">Tout équipement</option>'+es.map(m=>`<option>${esc(m)}</option>`).join('');
     renderLib();
   }catch(e){ $('#lib').innerHTML='<div class="muted">Bibliothèque indisponible: '+esc(e.message)+'</div>'; }
@@ -211,7 +211,7 @@ let LIBN=60;
 function renderLib(reset){
   if(reset!==false)LIBN=60;
   const q=nrm($('#q').value).trim(), m=$('#mus').value, e=$('#eq').value;
-  let list=LIB.filter(x=>(!q||nrm(x.name).includes(q))&&(!m||(x.primaryMuscles||[]).includes(m))&&(!e||x.equipment===e));
+  let list=LIB.filter(x=>(!q||nrm(x.name).includes(q))&&(!m||(m==='__cardio'?x.category==='cardio':(x.primaryMuscles||[]).includes(m)))&&(!e||x.equipment===e));
   const total=list.length; list=list.slice(0,LIBN);
   $('#lib').innerHTML=list.map(x=>`<div class="ex" draggable="true" data-drag="${esc(x.id)}">${x.images&&x.images[0]?`<img draggable="false" loading="lazy" src="${esc(imgUrl(x.images[0]))}" alt="">`:'<div style="height:90px;border-radius:8px;background:var(--card2);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:28px">🏋️</div>'}<div><b>${esc(x.name)}</b></div><div class="muted">${esc((x.primaryMuscles||[]).join(', '))}${x.equipment?' · '+esc(x.equipment):''}</div><div class="row" style="margin-top:6px"><button class="btn sm pri" data-add="${esc(x.id)}">+ Ajouter</button>${x.video?`<button class="btn sm" data-lv="${esc(x.id)}">▶ Vidéo</button>`:''}</div></div>`).join('')||'<div class="muted">Aucun résultat</div>';
   $('#lib').insertAdjacentHTML('afterbegin',`<div class="muted" style="grid-column:1/-1">${total} exercice(s) dans la bibliothèque${total>list.length?' · '+list.length+' affichés':''}</div>`);
@@ -528,7 +528,7 @@ function renderEd(){
   $('#edL').innerHTML=`<div class="row"><button class="btn sm" id="bk">‹ Retour</button><input id="pn" value="${esc(cur.name)}" style="font-size:18px;font-weight:700;flex:1"><select id="ppf" title="Profil"><option value="">Sans profil</option>${PROFS.map(x=>`<option value="${x.id}" ${x.id===cur.profile_id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn" id="pcv">Copier vers un profil</button><button class="btn pri" id="sv">Sauvegarder</button></div>
   <div class="tabs">${cur.data.days.map((x,i)=>`<button class="tab ${i===day?'on':''}" data-t="${i}">${esc(x.name)}</button>`).join('')}<button class="tab" id="ad">+ Journée</button></div>
   <div class="row" style="margin-bottom:10px;align-items:flex-end"><label class="muted" style="display:flex;flex-direction:column;gap:2px;font-size:12px">Nom de la journée (clique et écris)<input id="dn" value="${esc(d.name)}" placeholder="Ex.: Jour 1 - Bras" style="width:280px;font-size:15px;font-weight:700"></label><label class="muted" style="display:flex;flex-direction:column;gap:2px;font-size:12px;flex:1">Note de la séance<input id="dt" value="${esc(d.note||'')}" placeholder="Note de la séance" style="width:100%"></label><button class="btn sm" id="dc">Cloner la journée</button><button class="btn sm del" id="dd">Supprimer</button></div>
-  ${d.exercises.length?d.exercises.map((x,i)=>`<div class="exr" draggable="true" data-row="${i}"><div class="row"><span class="grip" title="Glisser pour déplacer">⋮⋮</span>${x.img?`<img src="${esc(imgUrl(x.img))}" style="width:64px;height:48px;object-fit:cover;border-radius:8px;background:var(--card2)" alt="">`:''}<b style="flex:1">${i+1} – ${esc(x.name)}</b>${x.video?`<button class="btn sm" data-vp="${i}">▶ Vidéo</button>`:''}<button class="btn sm" data-vl="${i}" title="Lien YouTube">🔗</button><button class="btn sm" data-up="${i}">↑</button><button class="btn sm" data-dn="${i}">↓</button><button class="btn sm del" data-rm="${i}">✕</button></div><div class="muted">${esc(x.muscle||'')}</div>
+  ${d.exercises.length?d.exercises.map((x,i)=>`<div class="exr" draggable="true" data-row="${i}"><div class="row"><span class="grip" title="Glisser pour déplacer">⋮⋮</span>${x.img?`<img src="${esc(imgUrl(x.img))}" style="width:64px;height:48px;object-fit:cover;border-radius:8px;background:var(--card2)" alt="">`:''}<b style="flex:1">${i+1} – ${esc(x.name)}</b>${x.video?`<button class="btn sm" data-vp="${i}">▶ Vidéo</button>`:''}<button class="btn sm" data-vl="${i}" title="Lien YouTube">🔗</button><button class="btn sm" data-rp="${i}" title="Remplacer cet exercice">🔄 Modifier</button><button class="btn sm" data-up="${i}">↑</button><button class="btn sm" data-dn="${i}">↓</button><button class="btn sm del" data-rm="${i}">✕</button></div><div class="muted">${esc(x.muscle||'')}</div>
   <div class="f">${[['sets','Séries'],['reps','Reps'],['tempo','Tempo'],['rest','Repos (s)'],['weight','Charge (lb)']].map(([k,l])=>`<label>${l}<input data-i="${i}" data-k="${k}" value="${esc(x[k])}"></label>`).join('')}<label style="flex:1">Note<input data-i="${i}" data-k="note" value="${esc(x.note||'')}" style="width:100%"></label></div></div>`).join(''):'<div class="muted">Aucun exercice. Ajoute-en depuis la bibliothèque à droite.</div>'}`;
   $('#bk').onclick=()=>{$('#ed').style.display='none';$('#page').style.display='block';if(backTo&&backTo.contacts)pageContacts();else if(backTo&&backTo.profile)pageProfile(backTo.pid);else pagePrograms(backTo&&backTo.pid||'');};
   document.querySelectorAll('[data-vp]').forEach(b=>b.onclick=()=>{const x=d.exercises[+b.dataset.vp];showVideo(x.video,x.name)});
@@ -543,10 +543,28 @@ function renderEd(){
   $('#dc').onclick=()=>{const c=JSON.parse(JSON.stringify(d));c.name+=' (copie)';cur.data.days.splice(day+1,0,c);day++;renderEd()};
   $('#dd').onclick=()=>{if(cur.data.days.length<2)return toast('Garde au moins une journée');if(!confirm('Supprimer cette journée ?'))return;cur.data.days.splice(day,1);day=0;renderEd()};
   document.querySelectorAll('input[data-k]').forEach(i=>i.oninput=()=>{d.exercises[+i.dataset.i][i.dataset.k]=i.value});
+  document.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>replaceEx(+b.dataset.rp));
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{d.exercises.splice(+b.dataset.rm,1);renderEd()});
   document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0){[d.exercises[i-1],d.exercises[i]]=[d.exercises[i],d.exercises[i-1]];renderEd()}});
   document.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dn;if(i<d.exercises.length-1){[d.exercises[i+1],d.exercises[i]]=[d.exercises[i],d.exercises[i+1]];renderEd()}});
   $('#sv').onclick=async()=>{const {error}=await sb.from('programs').update({name:cur.name,profile_id:cur.profile_id||null,data:cur.data,updated_at:new Date().toISOString()}).eq('id',cur.id);toast(error?error.message:'Sauvegardé ✓')};
+}
+function replaceEx(i){
+  const arr=cur.data.days[day].exercises,old=arr[i];if(!old)return;
+  const o=modal('<div class="row" style="justify-content:space-between"><h2 style="margin:0">Remplacer « '+esc(old.name)+' »</h2><button class="btn sm" id="rx">✕</button></div><div class="muted">Les séries, reps, tempo, repos, charge et note sont gardés.</div><div class="row" style="gap:8px"><select id="rm" style="flex:1"></select><select id="re" style="flex:1"></select></div><input id="rs" placeholder="🔍 Chercher un exercice (nom, muscle, équipement)…" style="width:100%"><div id="rl" style="display:grid;gap:6px;max-height:55vh;overflow:auto"></div>');
+  const MS=[...new Set(LIB.flatMap(e=>e.primaryMuscles||[]))].sort(),ES=[...new Set(LIB.map(e=>e.equipment).filter(Boolean))].sort();
+  const om=nrm((old.muscle||'').split(',')[0]);
+  o.querySelector('#rm').innerHTML='<option value="">Tous les muscles</option><option value="__cardio">🏃 Cardio</option>'+MS.map(m=>'<option value="'+esc(m)+'"'+(nrm(m)===om?' selected':'')+'>'+esc(m)+'</option>').join('');
+  o.querySelector('#re').innerHTML='<option value="">Tout équipement</option>'+ES.map(m=>'<option value="'+esc(m)+'">'+esc(m)+'</option>').join('');
+  const draw=()=>{const q=nrm(o.querySelector('#rs').value).trim(),mf=o.querySelector('#rm').value,ef=o.querySelector('#re').value;
+    let L=LIB.filter(x=>(!q||nrm([x.name,(x.primaryMuscles||[]).join(' '),x.equipment||''].join(' ')).includes(q))&&(!mf||(mf==='__cardio'?x.category==='cardio':(x.primaryMuscles||[]).includes(mf)))&&(!ef||x.equipment===ef));
+    if(false){const m=nrm(old.muscle||'');L=L.filter(x=>m&&nrm((x.primaryMuscles||[]).join(', '))===m).concat(L.filter(x=>!(m&&nrm((x.primaryMuscles||[]).join(', '))===m)));}
+    L=L.slice(0,150);
+    o.querySelector('#rl').innerHTML=L.length?L.map(x=>'<button class="btn" data-pk="'+esc(x.id)+'" style="text-align:left;display:flex;gap:10px;align-items:center">'+((x.images&&x.images[0])?'<img src="'+esc(imgUrl(x.images[0]))+'" style="width:48px;height:36px;object-fit:cover;border-radius:6px">':'')+'<span><b>'+esc(x.name)+'</b><br><span class="muted">'+esc((x.primaryMuscles||[]).join(', '))+(x.equipment?' · '+esc(x.equipment):'')+'</span></span></button>').join(''):'<div class="muted">Aucun résultat.</div>';
+    o.querySelectorAll('[data-pk]').forEach(bb=>bb.onclick=()=>{const x=LIB.find(e=>e.id===bb.dataset.pk);if(!x)return;
+      Object.assign(old,{exId:x.id,name:x.name,muscle:(x.primaryMuscles||[]).join(', '),equipment:x.equipment||'',img:(x.images&&x.images[0])||'',video:x.video||''});
+      o.remove();renderEd();toast('Exercice remplacé ✓ (pense à Sauvegarder)');});};
+  o.querySelector('#rx').onclick=()=>o.remove();o.querySelector('#rs').oninput=draw;o.querySelector('#rm').onchange=draw;o.querySelector('#re').onchange=draw;draw();o.querySelector('#rs').focus();
 }
 function addEx(id,pos){
   const x=LIB.find(e=>e.id===id); if(!x||!cur)return;
@@ -583,14 +601,15 @@ $('#edL').addEventListener('drop',e=>{
 // ---------- Copier vers un profil (programmes et nutrition) ----------
 function copyToProfile(table,p,done){
   if(!PROFS.length)return toast('Crée d\'abord un profil dans Contacts');
-  const o=modal('<div class="row" style="justify-content:space-between"><h2 style="margin:0">Copier « '+esc(p.name)+' » vers…</h2><button class="btn sm" id="cx">✕</button></div><div class="muted">Le profil reçoit une copie (telle qu\'elle est à l\'écran). L\'original reste inchangé.</div><input id="cs2" placeholder="🔍 Chercher une personne (nom, courriel, objectif)…" style="width:100%"><div id="cl2" style="display:grid;gap:8px;max-height:50vh;overflow:auto"></div>');
+  const o=modal('<div class="row" style="justify-content:space-between"><h2 style="margin:0">Copier « '+esc(p.name)+' » vers…</h2><button class="btn sm" id="cx">✕</button></div><div class="muted">Le profil reçoit une copie, envoyée directement à son iPhone (elle la récupère dans l\'app). L\'original reste inchangé.</div><input id="cs2" placeholder="🔍 Chercher une personne (nom, courriel, objectif)…" style="width:100%"><div id="cl2" style="display:grid;gap:8px;max-height:50vh;overflow:auto"></div>');
   const draw=()=>{const q=nrm(o.querySelector('#cs2').value).trim();
     const L=PROFS.filter(x=>!q||nrm([x.name,x.email,x.goal,x.notes].join(' ')).includes(q));
     o.querySelector('#cl2').innerHTML=L.length?L.map(x=>'<button class="btn" data-pp="'+x.id+'" style="text-align:left">'+esc(x.name)+(x.is_me?' (moi)':'')+(x.goal?' <span class="muted">· '+esc(x.goal)+'</span>':'')+'</button>').join(''):'<div class="muted">Aucune personne trouvée.</div>';
     o.querySelectorAll('[data-pp]').forEach(bb=>bb.onclick=async()=>{
-      const row=table==='programs'?{name:p.name,notes:p.notes||'',data:p.data,profile_id:bb.dataset.pp,is_active:false}:{name:p.name,targets:p.targets,data:p.data,profile_id:bb.dataset.pp,is_active:false};
+      const row=table==='programs'?{name:p.name,notes:p.notes||'',data:p.data,profile_id:bb.dataset.pp,is_active:true}:{name:p.name,targets:p.targets,data:p.data,profile_id:bb.dataset.pp,is_active:true};
+      await sb.from(table).update({is_active:false}).eq('profile_id',bb.dataset.pp).eq('is_active',true);
       const {error}=await sb.from(table).insert(row); if(error)return toast(error.message);
-      o.remove(); toast('Copié vers '+profName(bb.dataset.pp)+' ✓'); done&&done();
+      o.remove(); toast('Envoyé à '+profName(bb.dataset.pp)+' ✓ (récupérable dans son app)'); done&&done();
     });};
   o.querySelector('#cx').onclick=()=>o.remove();
   o.querySelector('#cs2').oninput=draw; draw(); o.querySelector('#cs2').focus();
