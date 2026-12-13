@@ -50,9 +50,14 @@ h1.t{margin:0 0 16px}
 .exr .ib{display:flex;gap:6px;align-items:center}
 .exr .ib .btn{padding:6px 10px}
 .exr .nt{width:100%;margin-top:12px;min-height:44px;resize:vertical;border-radius:10px;font-family:inherit;font-size:13px;padding:8px 12px;background:var(--card2);border:1px solid var(--line);color:var(--text)}
-.exr .sg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.exr .rp{display:flex;gap:8px;justify-content:center;width:100%}.exr .rp .stp{max-width:84px}.exr .rp input{padding:11px 22px 11px 8px}
+.exr .sg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .exr .sg label{align-items:center;text-align:center;font-size:12px;gap:6px}
-.exr .sg input{width:100%;max-width:120px;text-align:center;border-radius:999px;padding:8px 12px}
+.exr .sg input{width:100%;max-width:150px;text-align:center;border-radius:999px;padding:11px 30px 11px 14px;font-size:18px;font-weight:800}
+.exr .sg label{font-size:13px;font-weight:700;color:var(--text)}
+.exr .stp{position:relative;display:inline-flex;align-items:center;width:100%;max-width:150px}
+.exr .stp .ar{position:absolute;right:10px;display:flex;flex-direction:column;gap:0}
+.exr .stp .ar button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:11px;line-height:1.1;padding:1px 3px}.exr .stp .ar button:hover{color:var(--accent,#fff)}
 .star{background:none;border:0;cursor:pointer;font-size:20px;line-height:1;color:var(--muted);padding:2px 4px}.star.on{color:#ffcd3c}
 .chip2{border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}.chip2.on{background:rgba(255,205,60,.15);border-color:#ffcd3c;color:#ffcd3c}
 .dropline{height:4px;border-radius:4px;background:var(--accent);margin:-7px 0 3px}
@@ -265,6 +270,19 @@ document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closes
 let LIBN=60,FAVONLY=false,MINEONLY=false;
 let FAVS=new Set();try{FAVS=new Set(JSON.parse(localStorage.getItem('fav_ex')||'[]'))}catch(e){}
 const favKey=x=>x.exId||x.id;
+const REPS_LAD=[[6,8],[8,10],[10,12],[12,15],[15,20]];
+function stepVal(k,v,dir){
+  v=String(v==null?'':v).trim();
+  if(k==='sets'){const n=parseInt(v,10);return String(Math.max(1,(isNaN(n)?0:n)+dir))}
+  if(k==='rest'){const n=parseInt(v,10);return String(Math.max(0,(isNaN(n)?0:n)+15*dir))}
+  if(k==='reps'){
+    const m=v.match(/^(\d+)\s*[-–]\s*(\d+)$/);
+    if(m){const a=+m[1],b=+m[2];let idx=REPS_LAD.findIndex(r=>r[0]===a&&r[1]===b);
+      if(idx<0){idx=dir>0?REPS_LAD.findIndex(r=>r[0]>a):(()=>{let t=-1;REPS_LAD.forEach((r,j)=>{if(r[0]<a)t=j});return t})();if(idx<0)return v;return REPS_LAD[idx].join('-')}
+      idx=Math.max(0,Math.min(REPS_LAD.length-1,idx+dir));return REPS_LAD[idx].join('-')}
+    if(/^\d+$/.test(v))return String(Math.max(1,parseInt(v,10)+dir));
+    return v}
+  return v}
 function favSave(){try{localStorage.setItem('fav_ex',JSON.stringify([...FAVS]))}catch(e){}}
 async function favLoad(){try{const {data,error}=await sb.from('favorite_exercises').select('ex_id');if(error)return;const db=new Set((data||[]).map(r=>r.ex_id));const loc=[...FAVS].filter(x=>!db.has(x));if(loc.length){await sb.from('favorite_exercises').upsert(loc.map(x=>({ex_id:x})));loc.forEach(x=>db.add(x))}FAVS=db;favSave()}catch(e){}}
 function favToggle(id){if(FAVS.has(id)){FAVS.delete(id);sb.from('favorite_exercises').delete().eq('ex_id',id).then(()=>{})}else{FAVS.add(id);sb.from('favorite_exercises').upsert({ex_id:id}).then(()=>{})}favSave();}
@@ -600,6 +618,11 @@ async function openEd(p){
   await loadProfs(); if(LIBP)await LIBP;
   cur=JSON.parse(JSON.stringify(p));
   (cur.data.days||[]).forEach(d=>(d.exercises||[]).forEach(x=>{if(!x.img){const m=findEx(x.name);if(m){x.exId=x.exId||m.id;x.name=m.name;x.muscle=x.muscle||(m.primaryMuscles||[]).join(', ');x.equipment=x.equipment||m.equipment||'';x.img=(m.images&&m.images[0])||'';}} if(!x.video){const m=findEx(x.name);if(m&&m.video)x.video=m.video;}})); if(!cur.data.days||!cur.data.days.length)cur.data.days=[{name:'Jour 1',note:'',exercises:[]}]; day=0;
+  (cur.data.days||[]).forEach(d=>(d.exercises||[]).forEach(x=>{
+    const L=(x.exId&&LIB.find(e=>e.id===x.exId))||LIB.find(e=>nrm(e.name)===nrm(x.name));
+    if(L&&L.custom){x.exId=L.id;if(L.images&&L.images[0])x.img=L.images[0];if(L.video)x.video=L.video;}
+    else if(L&&L.video&&!x.video)x.video=L.video;
+  }));
   $('#page').style.display='none'; $('#ed').style.display='flex'; renderEd(); renderLib();
 }
 $('#nex').onclick=()=>exForm(null,null,true);
@@ -610,7 +633,7 @@ function renderEd(){
   <div class="row" style="margin-bottom:10px;align-items:flex-end"><label class="muted" style="display:flex;flex-direction:column;gap:2px;font-size:12px">Nom de la journée (clique et écris)<input id="dn" value="${esc(d.name)}" placeholder="Ex.: Jour 1 - Bras" style="width:280px;font-size:15px;font-weight:700"></label><label class="muted" style="display:flex;flex-direction:column;gap:2px;font-size:12px;flex:1">Note de la séance<input id="dt" value="${esc(d.note||'')}" placeholder="Note de la séance" style="width:100%"></label><button class="btn sm" id="dc">Cloner la journée</button><button class="btn sm del" id="dd">Supprimer</button></div>
   ${d.exercises.length?d.exercises.map((x,i)=>{const fk=favOfRow(x);return `<div class="exr" draggable="true" data-row="${i}"><div class="hd"><span class="grip" title="Glisser pour déplacer">⋮⋮</span>${x.img?`<img data-mv="${esc(x.exId||'')}" data-mvn="${esc(x.name)}" data-mvi="${esc(x.img)}" title="Cliquer pour voir le mouvement" src="${esc(imgUrl(x.img))}" style="cursor:zoom-in;width:72px;height:54px;object-fit:cover;border-radius:10px;background:var(--card2)" alt="">`:''}<div class="nm"><b>${i+1} – ${esc(x.name)}</b><div class="muted">${esc(x.muscle||'')}${x.equipment?' · '+esc(x.equipment):''}</div></div><div class="ib"><button class="star ${FAVS.has(fk)?'on':''}" data-rfv="${i}" title="Favori">${FAVS.has(fk)?'★':'☆'}</button>${x.video?`<button class="btn sm" data-vp="${i}">▶ Vidéo</button>`:''}<button class="btn sm" data-vl="${i}" title="Lien YouTube">🔗</button><button class="btn sm" data-rp="${i}" title="Remplacer cet exercice">🔄</button><button class="btn sm" data-up="${i}" title="Monter">↑</button><button class="btn sm" data-dn="${i}" title="Descendre">↓</button><button class="btn sm del" data-rm="${i}" title="Supprimer">✕</button></div></div>
   <textarea class="nt" data-i="${i}" data-k="note" placeholder="Note / consigne pour ce mouvement (ex.: Descends en 3 secondes, garde le dos droit…)">${esc(x.note||'')}</textarea>
-  <div class="sg">${[['sets','Séries'],['reps','Répétitions'],['tempo','Tempo'],['rest','Repos (s)'],['weight','Charge (lb)']].map(([k,l])=>`<label>${l}<input data-i="${i}" data-k="${k}" value="${esc(x[k])}"></label>`).join('')}</div></div>`}).join(''):'<div class="muted">Aucun exercice. Ajoute-en depuis la bibliothèque à droite.</div>'}`;
+  <div class="sg">${[['sets','Séries',1],['reps','Répétitions',1],['tempo','Tempo',0]].map(([k,l,a])=>`<label>${l}<span class="stp"><input data-i="${i}" data-k="${k}" value="${esc(x[k])}">${a?`<span class="ar"><button type="button" data-st="${i}|${k}|1" tabindex="-1">▲</button><button type="button" data-st="${i}|${k}|-1" tabindex="-1">▼</button></span>`:''}</span></label>`).join('')}<label>Repos<span class="rp"><span class="stp"><input data-rm2="${i}" data-u="m" value="${Math.floor((parseInt(x.rest,10)||0)/60)}"><span class="ar"><button type="button" data-rs="${i}|m|1" tabindex="-1">▲</button><button type="button" data-rs="${i}|m|-1" tabindex="-1">▼</button></span></span><span class="stp"><input data-rm2="${i}" data-u="s" value="${String((parseInt(x.rest,10)||0)%60).padStart(2,'0')}"><span class="ar"><button type="button" data-rs="${i}|s|1" tabindex="-1">▲</button><button type="button" data-rs="${i}|s|-1" tabindex="-1">▼</button></span></span></span><span class="muted" style="font-size:11px;font-weight:400">min · sec</span></label></div></div>`}).join(''):'<div class="muted">Aucun exercice. Ajoute-en depuis la bibliothèque à droite.</div>'}`;
   $('#bk').onclick=()=>{$('#ed').style.display='none';$('#page').style.display='block';if(backTo&&backTo.contacts)pageContacts();else if(backTo&&backTo.profile)pageProfile(backTo.pid);else pagePrograms(backTo&&backTo.pid||'');};
   document.querySelectorAll('[data-vp]').forEach(b=>b.onclick=()=>{const x=d.exercises[+b.dataset.vp];showVideo(x.video,x.name)});
   document.querySelectorAll('[data-vl]').forEach(b=>b.onclick=async()=>{const x=d.exercises[+b.dataset.vl];const u=prompt('Lien YouTube de la vidéo (laisse vide pour enlever) :',x.video||'');if(u===null)return;x.video=u.trim();
@@ -639,6 +662,10 @@ function renderEd(){
   $('#dc').onclick=()=>{const c=JSON.parse(JSON.stringify(d));c.name+=' (copie)';cur.data.days.splice(day+1,0,c);day++;renderEd()};
   $('#dd').onclick=()=>{if(cur.data.days.length<2)return toast('Garde au moins une journée');if(!confirm('Supprimer cette journée ?'))return;cur.data.days.splice(day,1);day=0;renderEd()};
   document.querySelectorAll('input[data-k],textarea[data-k]').forEach(i=>i.oninput=()=>{d.exercises[+i.dataset.i][i.dataset.k]=i.value});
+  document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const [i,k,dr]=b.dataset.st.split('|');const x=d.exercises[+i];x[k]=stepVal(k,x[k],+dr);const inp=document.querySelector('input[data-i="'+i+'"][data-k="'+k+'"]');if(inp)inp.value=x[k]});
+  const setRest=(i,tot)=>{tot=Math.max(0,tot);const x=d.exercises[i];x.rest=String(tot);const m=document.querySelector('input[data-rm2="'+i+'"][data-u="m"]'),sc=document.querySelector('input[data-rm2="'+i+'"][data-u="s"]');if(m)m.value=Math.floor(tot/60);if(sc)sc.value=String(tot%60).padStart(2,'0')};
+  document.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{const [i,u,dr]=b.dataset.rs.split('|');const cur0=parseInt(d.exercises[+i].rest,10)||0;setRest(+i,cur0+(u==='m'?60:15)*(+dr))});
+  document.querySelectorAll('input[data-rm2]').forEach(inp=>inp.onchange=()=>{const i=+inp.dataset.rm2;const m=parseInt(document.querySelector('input[data-rm2="'+i+'"][data-u="m"]').value,10)||0,sc=parseInt(document.querySelector('input[data-rm2="'+i+'"][data-u="s"]').value,10)||0;setRest(i,m*60+sc)});
   document.querySelectorAll('[data-rfv]').forEach(b=>b.onclick=()=>{favToggle(favOfRow(d.exercises[+b.dataset.rfv]));renderEd();renderLib(false)});
   document.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>replaceEx(+b.dataset.rp));
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{d.exercises.splice(+b.dataset.rm,1);renderEd()});
