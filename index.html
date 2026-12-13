@@ -211,17 +211,33 @@ async function loadLib(){
     renderLib();
   }catch(e){ $('#lib').innerHTML='<div class="muted">Bibliothèque indisponible: '+esc(e.message)+'</div>'; }
 }
+async function libLink(id){
+  let L=LIB.find(e=>e.id===id); if(!L)return;
+  const u=prompt('Lien YouTube de la vidéo pour « '+L.name+' » (laisse vide pour enlever) :',L.video||'');if(u===null)return;
+  const url=u.trim(),yid=ytId(url),th=yid?'https://img.youtube.com/vi/'+yid+'/mqdefault.jpg':'';
+  try{
+    if(L.custom){await sb.from('custom_exercises').update({video_url:url}).eq('id',String(L.id).replace(/^c_/,''));L.video=url;if(th&&(!L.images||!L.images.length||/img\.youtube\.com/.test(L.images[0])))L.images=[th];}
+    else if(url){
+      const {data:nc,error:e}=await sb.from('custom_exercises').insert({name:L.name,muscles:(L.primaryMuscles||[]).slice(0,1),equipment:L.equipment||'',video_url:url,image_url:(L.images&&L.images[0])||'',instructions:''}).select().single();
+      if(e)return toast(e.message);
+      const ne={id:'c_'+nc.id,name:nc.name,primaryMuscles:nc.muscles,equipment:nc.equipment,images:(L.images&&L.images.length)?L.images:(th?[th]:[]),custom:true,video:url,instructions:''};
+      const i=LIB.indexOf(L);if(i>=0)LIB[i]=ne;
+    }
+  }catch(e){return toast('Erreur: '+e.message)}
+  toast(url?'Lien ajouté ✓':'Lien retiré');renderLib(false);
+}
 let LIBN=60;
 function renderLib(reset){
   if(reset!==false)LIBN=60;
   const q=nrm($('#q').value).trim(), m=$('#mus').value, e=$('#eq').value;
   let list=LIB.filter(x=>(!q||nrm(x.name).includes(q))&&(!m||(m==='__cardio'?x.category==='cardio':(x.primaryMuscles||[]).includes(m)))&&(!e||x.equipment===e));
   const total=list.length; list=list.slice(0,LIBN);
-  $('#lib').innerHTML=list.map(x=>`<div class="ex" draggable="true" data-drag="${esc(x.id)}">${x.images&&x.images[0]?`<img draggable="false" loading="lazy" src="${esc(imgUrl(x.images[0]))}" alt="">`:'<div style="height:90px;border-radius:8px;background:var(--card2);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:28px">🏋️</div>'}<div><b>${esc(x.name)}</b></div><div class="muted">${esc((x.primaryMuscles||[]).join(', '))}${x.equipment?' · '+esc(x.equipment):''}</div><div class="row" style="margin-top:6px"><button class="btn sm pri" data-add="${esc(x.id)}">+ Ajouter</button>${x.video?`<button class="btn sm" data-lv="${esc(x.id)}">▶ Vidéo</button>`:''}</div></div>`).join('')||'<div class="muted">Aucun résultat</div>';
+  $('#lib').innerHTML=list.map(x=>`<div class="ex" draggable="true" data-drag="${esc(x.id)}">${x.images&&x.images[0]?`<img draggable="false" loading="lazy" src="${esc(imgUrl(x.images[0]))}" alt="">`:'<div style="height:90px;border-radius:8px;background:var(--card2);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:28px">🏋️</div>'}<div><b>${esc(x.name)}</b></div><div class="muted">${esc((x.primaryMuscles||[]).join(', '))}${x.equipment?' · '+esc(x.equipment):''}</div><div class="row" style="margin-top:6px"><button class="btn sm pri" data-add="${esc(x.id)}">+ Ajouter</button><button class="btn sm" data-ll="${esc(x.id)}" title="Ajouter / changer le lien YouTube">🔗</button>${x.video?`<button class="btn sm" data-lv="${esc(x.id)}">▶ Vidéo</button>`:''}</div></div>`).join('')||'<div class="muted">Aucun résultat</div>';
   $('#lib').insertAdjacentHTML('afterbegin',`<div class="muted" style="grid-column:1/-1">${total} exercice(s) dans la bibliothèque${total>list.length?' · '+list.length+' affichés':''}</div>`);
   if(total>list.length)$('#lib').insertAdjacentHTML('beforeend','<button class="btn" id="more" style="grid-column:1/-1">Voir plus</button>');
   if($('#more'))$('#more').onclick=()=>{LIBN+=60;renderLib(false)};
   document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addEx(b.dataset.add));
+  document.querySelectorAll('[data-ll]').forEach(b=>b.onclick=()=>libLink(b.dataset.ll));
   document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{const x=LIB.find(e=>e.id===b.dataset.lv);if(x)showVideo(x.video,x.name)});
   document.querySelectorAll('[data-drag]').forEach(c=>c.ondragstart=e=>{e.dataTransfer.setData('text/plain','lib:'+c.dataset.drag);e.dataTransfer.effectAllowed='copy'});
 }
