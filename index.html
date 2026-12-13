@@ -712,13 +712,101 @@ const macro=(it)=>{const k=(+it.qty||0)/100;return {cal:(+it.cal||0)*k,p:(+it.pr
 const sumItems=(items)=>items.reduce((a,it)=>{const m=macro(it);a.cal+=m.cal;a.p+=m.p;a.c+=m.c;a.f+=m.f;a.fb+=m.fb;return a},{cal:0,p:0,c:0,f:0,fb:0});
 const dayTot=(d)=>sumItems(d.meals.flatMap(m=>m.items));
 
+
+/* ===== Générateur de nutrition (algorithme, sans IA) ===== */
+const NG_VEG=['Brocoli cuit','Haricots verts cuits','Épinards crus','Poivron rouge','Courgette','Chou-fleur cuit','Tomate','Carotte crue'];
+const NG_FISH=['Saumon atlantique cuit','Tilapia cuit','Morue cuite','Truite cuite','Thon pâle en conserve (eau)','Crevettes cuites'];
+const NG_MEAT=['Poitrine de poulet cuite','Poitrine de dinde cuite','Steak de surlonge cuit','Bœuf haché maigre cuit','Cuisse de poulet sans peau cuite','Filet de porc cuit'];
+const NG_CARB=['Riz brun cuit','Quinoa cuit','Pâtes cuites','Patate douce cuite','Pomme de terre bouillie','Riz blanc cuit'];
+const NG_CARB_SG=['Riz brun cuit','Quinoa cuit','Patate douce cuite','Pomme de terre bouillie','Riz blanc cuit'];
+const NG_VEGP=['Tofu ferme','Tempeh','Lentilles cuites','Pois chiches cuits','Haricots noirs cuits'];
+const NG_DIETS={
+ 'Omnivore':{PM:[...NG_MEAT,...NG_FISH],CM:NG_CARB,
+  B:[[['Œuf entier cuit dur',100,'P'],['Pain de blé entier',56,'C'],['Avocat',50,'F'],['Fraises',100,'V']],[['Flocons d\'avoine secs',60,'C'],['Yogourt grec nature 2 %',170,'P'],['Bleuets',80,'V'],['Amandes',12,'F']]],
+  S:[[['Yogourt grec nature 0 %',170,'P'],['Bleuets',80,'V'],['Amandes',12,'F']],[['Fromage cottage 2 %',200,'P'],['Pomme',150,'C']],[['Thon pâle en conserve (eau)',100,'P'],['Galette de riz',18,'C']]]},
+ 'Pescétarien':{PM:[...NG_FISH,'Œuf entier cuit dur'],CM:NG_CARB,get B(){return NG_DIETS.Omnivore.B},get S(){return NG_DIETS.Omnivore.S}},
+ 'Végétarien':{PM:[...NG_VEGP,'Fromage cottage 2 %'],CM:NG_CARB,get B(){return NG_DIETS.Omnivore.B},
+  S:[[['Yogourt grec nature 0 %',170,'P'],['Bleuets',80,'V'],['Amandes',12,'F']],[['Fromage cottage 2 %',200,'P'],['Pomme',150,'C']],[['Houmous',45,'P'],['Carotte crue',120,'V'],['Pain de blé entier',28,'C']]]},
+ 'Végétalien':{PM:NG_VEGP,CM:NG_CARB,
+  B:[[['Flocons d\'avoine secs',70,'C'],['Boisson de soja non sucrée',250,'P'],['Bleuets',100,'V'],['Graines de chia',12,'F']],[['Pain de blé entier',56,'C'],['Tofu ferme',100,'P'],['Épinards crus',60,'V'],['Avocat',50,'F']]],
+  S:[[['Houmous',45,'P'],['Carotte crue',120,'V'],['Pain de blé entier',28,'C']],[['Banane',118,'C'],['Beurre d\'arachide',16,'F'],['Boisson de soja non sucrée',200,'P']]]},
+ 'Sans lactose':{PM:[...NG_MEAT,...NG_FISH],CM:NG_CARB,
+  B:[[['Œuf entier cuit dur',100,'P'],['Pain de blé entier',56,'C'],['Avocat',50,'F'],['Fraises',100,'V']],[['Flocons d\'avoine secs',60,'C'],['Boisson de soja non sucrée',250,'P'],['Banane',118,'C'],['Beurre d\'arachide',12,'F']]],
+  S:[[['Houmous',45,'P'],['Carotte crue',120,'V'],['Pomme',150,'C']],[['Thon pâle en conserve (eau)',100,'P'],['Galette de riz',18,'C'],['Amandes',10,'F']]]},
+ 'Sans gluten':{PM:[...NG_MEAT,...NG_FISH],CM:NG_CARB_SG,
+  B:[[['Œuf entier cuit dur',100,'P'],['Pomme de terre bouillie',150,'C'],['Poivron rouge',119,'V'],['Avocat',50,'F']],[['Yogourt grec nature 2 %',170,'P'],['Bleuets',100,'V'],['Amandes',15,'F'],['Galette de riz',18,'C']]],
+  S:[[['Yogourt grec nature 0 %',170,'P'],['Bleuets',80,'V'],['Galette de riz',18,'C']],[['Fromage cottage 2 %',200,'P'],['Pomme',150,'C'],['Amandes',12,'F']]]}
+};
+const NG_KETO={B:[[['Œuf entier cuit dur',150,'P'],['Avocat',75,'F'],['Épinards crus',60,'V']]],S:[[['Fromage cheddar',40,'F'],['Amandes',20,'F']],[['Noix de Grenoble',25,'F'],['Fromage feta',40,'F']]],VEG:['Brocoli cuit','Chou-fleur cuit','Épinards crus','Courgette']};
+const NG_GOALS={'Perte de gras':[.35,.35,.30],'Haute protéine':[.38,.35,.27],'Maintien':[.28,.42,.30],'Prise de masse':[.22,.50,.28],'Endurance (sport)':[.18,.58,.24],'Contrôle de la glycémie (faible IG)':[.25,.40,.35],'Cétogène':[.28,.05,.67]};
+const NG_KCAL={'Perte de gras':2000,'Haute protéine':2400,'Maintien':2500,'Prise de masse':3000,'Endurance (sport)':2600,'Contrôle de la glycémie (faible IG)':1900,'Cétogène':1900};
+function generateNutrition(o){
+  const keto=o.goal==='Cétogène';
+  if(keto&&!['Omnivore','Pescétarien','Sans lactose','Sans gluten'].includes(o.diet))throw new Error('Le cétogène n\'est pas disponible avec ce régime. Choisis Omnivore, Pescétarien, Sans lactose ou Sans gluten.');
+  const D=NG_DIETS[o.diet], pick=a=>a[Math.floor(Math.random()*a.length)];
+  const shuf=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+  const pms=shuf(D.PM), cms=shuf(D.CM), vegs=shuf(keto?NG_KETO.VEG:NG_VEG); let mi=0;
+  const main=()=>{const pn=pms[mi%pms.length],cn=cms[mi%cms.length],vn=vegs[mi%vegs.length];mi++;
+    const isLeg=NG_VEGP.includes(pn);
+    const a=[[pn,isLeg?180:150,'P']];
+    if(!keto)a.push([cn,isLeg?120:200,'C']);
+    a.push([vn,150,'V'],['Huile d\'olive',keto?14:8,'F']);
+    if(keto)a.push(['Avocat',40,'F']);
+    return a};
+  const B=()=>pick(keto?NG_KETO.B:D.B), S=()=>pick(keto?NG_KETO.S:D.S);
+  const layouts={3:['B','M','M'],4:['B','M','S','M'],5:['B','S','M','S','M'],6:['B','S','M','S','M','S']};
+  const names={3:['Déjeuner','Dîner','Souper'],4:['Déjeuner','Dîner','Collation','Souper'],5:['Déjeuner','Collation','Dîner','Collation','Souper'],6:['Déjeuner','Collation','Dîner','Collation','Souper','Collation du soir']};
+  const lay=layouts[o.meals];
+  const tmpl=lay.map(k=>k==='B'?B():k==='S'?S():main());
+  const R=NG_GOALS[o.goal], T=[o.kcal,o.kcal*R[0]/4,o.kcal*R[1]/4,o.kcal*R[2]/9];
+  const FF=n=>{const f=FOODS.find(x=>x.name===n);if(!f)throw new Error('Aliment introuvable dans la base: '+n);return f};
+  const items=tmpl.flat().map(([n,g,gr])=>({f:FF(n),g,gr}));
+  const tot=s=>{const t=[0,0,0,0];items.forEach(i=>{const k=i.g*s[i.gr]/100;t[0]+=+i.f.cal*k;t[1]+=+i.f.protein*k;t[2]+=+i.f.carbs*k;t[3]+=+i.f.fat*k});return t};
+  const err=s=>{const t=tot(s);return Math.abs(t[0]-T[0])/T[0]*3+Math.abs(t[1]-T[1])/T[1]*2+Math.abs(t[2]-T[2])/Math.max(T[2],40)+Math.abs(t[3]-T[3])/T[3]};
+  let s={P:1,C:1,F:1,V:1},best=err(s),step=.3;
+  for(let n=0;n<400;n++){let imp=false;for(const gk of ['P','C','F'])for(const d of [step,-step]){const s2={...s};s2[gk]=Math.max(.3,Math.min(3,s[gk]+d));const e=err(s2);if(e<best-1e-9){best=e;s=s2;imp=true}}if(!imp)step/=2;if(step<.002)break}
+  const meals=tmpl.map((m,i)=>({name:names[o.meals][i],items:m.map(([n,g,gr])=>{
+    const f=FF(n);let q=g*s[gr];
+    if(n==='Œuf entier cuit dur')q=Math.max(1,Math.round(q/50))*50;else if(n==='Blanc d\'œuf')q=Math.max(33,Math.round(q/33)*33);else q=Math.max(5,Math.round(q/5)*5);
+    const ug=+f.unit_g||0, egg=(n==='Œuf entier cuit dur'||n==='Blanc d\'œuf')&&ug>0;
+    return {foodId:f.id,name:f.name,qty:q,cal:+f.cal,protein:+f.protein,carbs:+f.carbs,fat:+f.fat,fiber:+f.fiber||0,unit_label:ug?f.unit_label:'',unit_g:ug,mode:egg?'u':'g',n:egg?Math.round(q/ug*100)/100:0};
+  })}));
+  const t=sumItems(meals.flatMap(m=>m.items));
+  return {days:[{name:'Journée type',meals}],targets:{kcal:r0(t.cal),protein:r0(t.p),carbs:r0(t.c),fat:r0(t.f)}};
+}
+async function nutGenForm(pid){
+  if(!FOODS.length)await loadFoods();
+  const opt=(a,sel)=>a.map(x=>`<option ${x===sel?'selected':''}>${x}</option>`).join('');
+  const o=modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">⚙️ Générer un plan de nutrition</h2><button class="btn sm" id="gx">✕</button></div>
+   <div class="muted">L'algorithme choisit les aliments de ta base canadienne et ajuste les portions (en grammes) pour atteindre les calories et les macros de l'objectif. Sans IA.</div>
+   <div class="row" style="flex-wrap:wrap"><label class="muted" style="flex:1;min-width:200px">Objectif<select id="n1" style="width:100%">${opt(Object.keys(NG_GOALS),'Perte de gras')}</select></label>
+   <label class="muted" style="flex:1;min-width:120px">Calories (kcal)<input id="n2" type="number" min="1000" max="6000" step="50" value="${NG_KCAL['Perte de gras']}" style="width:100%"></label></div>
+   <div class="row" style="flex-wrap:wrap"><label class="muted" style="flex:1;min-width:120px">Nombre de repas<select id="n3" style="width:100%">${opt(['3','4','5','6'],'5')}</select></label>
+   <label class="muted" style="flex:1;min-width:180px">Régime<select id="n4" style="width:100%">${opt(Object.keys(NG_DIETS),'Omnivore')}</select></label></div>
+   <label class="muted">Pour qui<select id="n5" style="width:100%"><option value="">Aucun profil (modèle)</option>${PROFS.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+   <div class="row" style="justify-content:flex-end"><button class="btn" id="gc">Annuler</button><button class="btn pri" id="gg">Générer</button></div>`);
+  const q=k=>o.querySelector(k); q('#gx').onclick=q('#gc').onclick=()=>o.remove();
+  q('#n1').onchange=()=>{q('#n2').value=NG_KCAL[q('#n1').value]||2200};
+  q('#gg').onclick=async()=>{
+    try{
+      const op={goal:q('#n1').value,kcal:Math.max(1000,parseInt(q('#n2').value,10)||2200),meals:parseInt(q('#n3').value,10),diet:q('#n4').value};
+      const g=generateNutrition(op);
+      const pf=q('#n5').value||null;
+      const nm=op.goal+(op.diet!=='Omnivore'?' · '+op.diet:'')+' · '+g.targets.kcal+' kcal · '+op.meals+' repas (algorithme)';
+      const {data:d,error:e}=await sb.from('nutrition_plans').insert({name:nm,targets:g.targets,profile_id:pf,is_active:false,data:{days:g.days}}).select().single();
+      if(e)throw new Error(e.message);
+      o.remove();toast('Plan généré ✓');openNEd(d);
+    }catch(e){toast(e.message||String(e));}
+  };
+}
+
 async function pageNutrition(pid){
   await loadProfs(); nBack=pid||''; nFromProfile='';
   $('#page').innerHTML='<h1 class="t">Nutrition</h1><div class="muted">Chargement…</div>';
   let q=sb.from('nutrition_plans').select('*').order('updated_at',{ascending:false}); if(pid)q=q.eq('profile_id',pid);
   const {data,error}=await q;
   if(error){$('#page').innerHTML='<div style="color:var(--red)">'+esc(error.message)+'</div>';return;}
-  $('#page').innerHTML='<div class="row" style="justify-content:space-between"><h1 class="t">Nutrition</h1><div class="row"><select id="nf"><option value="">Tous les profils</option>'+PROFS.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.name)}</option>`).join('')+'</select><button class="btn" id="nia">✨ Créer avec l\'IA</button><button class="btn pri" id="nnp">+ Créer un plan</button></div></div><div id="iaq"></div><div class="row" style="margin-bottom:12px"><input id="nsq" placeholder="🔍 Rechercher un plan (nom, personne…)" style="width:100%;max-width:520px"><span class="muted" id="nsn"></span></div>'+
+  $('#page').innerHTML='<div class="row" style="justify-content:space-between"><h1 class="t">Nutrition</h1><div class="row"><select id="nf"><option value="">Tous les profils</option>'+PROFS.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.name)}</option>`).join('')+'</select><button class="btn" id="ngen">⚙️ Générer avec l\'algorithme</button><button class="btn" id="nia">✨ Créer avec l\'IA</button><button class="btn pri" id="nnp">+ Créer un plan</button></div></div><div id="iaq"></div><div class="row" style="margin-bottom:12px"><input id="nsq" placeholder="🔍 Rechercher un plan (nom, personne…)" style="width:100%;max-width:520px"><span class="muted" id="nsn"></span></div>'+
   '<div class="tabs" id="ntabs"><button class="tab" data-pt="c">👤 Des clients ('+new Set(data.filter(p=>p.profile_id).map(p=>p.profile_id)).size+')</button><button class="tab" data-pt="m">📚 Modèles ('+data.filter(p=>!p.profile_id).length+')</button></div>'+(data.length?'<div id="ngr">'+data.map(p=>{const t=p.targets||{};return `<div class="lr" data-t="${p.profile_id?'c':'m'}" data-s="${esc(nrm([p.name,p.profile_id?profName(p.profile_id):'modele sans profil',p.is_active?'actif':'brouillon'].join(' ')))}"><div class="lm"><b>${esc(p.name)}</b> ${!p.profile_id?'':p.is_active?'<span class="badge">actif</span>':(p.data&&p.data.modified_by?'':'<span class="badge" style="background:rgba(154,160,172,.15);color:var(--muted)">brouillon</span>')}${p.profile_id?'':' <span class="badge" style="background:rgba(124,196,245,.15);color:var(--sky)">modèle</span>'}${p.data&&p.data.modified_by?' <span class="badge" style="background:rgba(124,196,245,.15);color:var(--sky)">✎ par '+esc(p.data.modified_by)+'</span>':''}<div class="muted">${p.profile_id?'Pour '+esc(profName(p.profile_id))+' · ':'Sans profil (modèle) · '}${(p.data.days||[]).length} journée(s) · cible ${t.kcal||'–'} Cal. · Prot. ${t.protein||'–'} g · Gluc. ${t.carbs||'–'} g · Lip. ${t.fat||'–'} g</div></div><div class="la"><button class="btn ic" data-o="${p.id}" title="Ouvrir"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/><circle cx='12' cy='12' r='3'/></svg></button><button class="btn sm" data-c="${p.id}">Cloner</button><button class="btn sm" data-cv="${p.id}">Copier vers…</button><button class="btn sm" data-a="${p.id}">${p.is_active?'Désactiver':'Transférer'}</button><button class="btn sm del ic" data-d="${p.id}" title="Supprimer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2'/><path d='M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6'/><path d='M10 11v6M14 11v6'/></svg></button></div></div>`}).join('')+'</div>':'<div class="muted">Aucun plan de nutrition. Crée le premier.</div>');
   const by=id=>data.find(p=>p.id===id), sel=()=>$('#nf').value||null;
   $('#nf').onchange=()=>pageNutrition($('#nf').value);
@@ -726,6 +814,7 @@ async function pageNutrition(pid){
   const napply=()=>{const q=nrm($('#nsq').value).trim().split(/\s+/).filter(Boolean);let n=0;document.querySelectorAll('#ntabs .tab').forEach(t=>t.classList.toggle('on',t.dataset.pt===NTAB));document.querySelectorAll('#ngr>.lr').forEach(c=>{const ok=c.dataset.t===NTAB&&q.every(t=>c.dataset.s.includes(t));c.style.display=ok?'':'none';if(ok)n++});$('#nsn').textContent=q.length?n+' résultat(s)':''};
   $('#nsq').oninput=napply;document.querySelectorAll('#ntabs .tab').forEach(t=>t.onclick=()=>{NTAB=t.dataset.pt;napply()});napply();
   $('#nia').onclick=()=>askIA(sel(),()=>pageNutrition(pid),'nutrition');
+  $('#ngen').onclick=()=>nutGenForm(sel());
   showIAQ(pid,'nutrition');
   $('#nnp').onclick=async()=>{const n=prompt('Nom du plan de nutrition ?');if(!n)return;const {data:d,error:e}=await sb.from('nutrition_plans').insert({name:n,profile_id:sel(),targets:{kcal:2500,protein:180,carbs:280,fat:70},data:{days:[{name:'Journée 1',meals:DEFMEALS()}]}}).select().single();if(e)return toast(e.message);openNEd(d)};
   document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>openNEd(by(b.dataset.o)));
