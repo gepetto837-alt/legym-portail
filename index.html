@@ -226,13 +226,36 @@ async function libLink(id){
   }catch(e){return toast('Erreur: '+e.message)}
   toast(url?'Lien ajouté ✓':'Lien retiré');renderLib(false);
 }
+// ---------- Voir le mouvement (2 images en alternance) ----------
+function mvImages(el){
+  const id=el.dataset.mv||'',n=el.dataset.mvn||'';
+  let L=(id&&LIB.find(e=>e.id===id))||(n&&LIB.find(e=>nrm(e.name)===nrm(n)));
+  let im=(L&&L.images&&L.images.length)?L.images.slice():[];
+  if(!im.length&&el.dataset.mvi)im=[el.dataset.mvi];
+  return {L,im,name:(L&&L.name)||n||''};
+}
+function showMove(el){
+  const {L,im,name}=mvImages(el); if(!im.length)return;
+  const o=modal('<div class="row" style="justify-content:space-between"><h2 style="margin:0">'+esc(name)+'</h2><button class="btn sm" id="mvx">✕</button></div><div style="text-align:center"><img id="mvi" src="'+esc(imgUrl(im[0]))+'" style="max-width:100%;max-height:65vh;border-radius:12px;background:var(--card2)"></div><div class="muted" style="text-align:center">'+(im.length>1?'Mouvement: début ↔ fin':'')+(L&&L.primaryMuscles?' · '+esc(L.primaryMuscles.join(', ')):'')+'</div>'+((L&&L.video)?'<div style="text-align:center"><a href="'+esc(L.video)+'" target="_blank" rel="noopener" style="color:var(--sky)">▶ Voir la vidéo</a></div>':''));
+  let k=0,t=null;if(im.length>1)t=setInterval(()=>{k=(k+1)%im.length;const e=o.querySelector('#mvi');if(e)e.src=imgUrl(im[k])},700);
+  const close=()=>{if(t)clearInterval(t);o.remove()};
+  o.querySelector('#mvx').onclick=close;
+  o.addEventListener('click',e=>{if(e.target===o)close()});
+}
+document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('img[data-mv]');if(el){e.preventDefault();showMove(el)}});
+(function(){let t=null,k=0,cur=null,orig='';
+  document.addEventListener('mouseover',e=>{const el=e.target.closest&&e.target.closest('img[data-mv]');if(!el||el===cur)return;
+    const {im}=mvImages(el);if(im.length<2)return;cur=el;orig=el.src;k=0;
+    t=setInterval(()=>{k=(k+1)%im.length;el.src=imgUrl(im[k])},600)});
+  document.addEventListener('mouseout',e=>{const el=e.target.closest&&e.target.closest('img[data-mv]');if(!el||el!==cur||(e.relatedTarget&&el.contains(e.relatedTarget)))return;clearInterval(t);el.src=orig;cur=null});
+})();
 let LIBN=60;
 function renderLib(reset){
   if(reset!==false)LIBN=60;
   const q=nrm($('#q').value).trim(), m=$('#mus').value, e=$('#eq').value;
   let list=LIB.filter(x=>(!q||nrm(x.name).includes(q))&&(!m||(m==='__cardio'?x.category==='cardio':(x.primaryMuscles||[]).includes(m)))&&(!e||x.equipment===e));
   const total=list.length; list=list.slice(0,LIBN);
-  $('#lib').innerHTML=list.map(x=>`<div class="ex" draggable="true" data-drag="${esc(x.id)}">${x.images&&x.images[0]?`<img draggable="false" loading="lazy" src="${esc(imgUrl(x.images[0]))}" alt="">`:'<div style="height:90px;border-radius:8px;background:var(--card2);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:28px">🏋️</div>'}<div><b>${esc(x.name)}</b></div><div class="muted">${esc((x.primaryMuscles||[]).join(', '))}${x.equipment?' · '+esc(x.equipment):''}</div><div class="row" style="margin-top:6px"><button class="btn sm pri" data-add="${esc(x.id)}">+ Ajouter</button><button class="btn sm" data-ll="${esc(x.id)}" title="Ajouter / changer le lien YouTube">🔗</button>${x.video?`<button class="btn sm" data-lv="${esc(x.id)}">▶ Vidéo</button>`:''}</div></div>`).join('')||'<div class="muted">Aucun résultat</div>';
+  $('#lib').innerHTML=list.map(x=>`<div class="ex" draggable="true" data-drag="${esc(x.id)}">${x.images&&x.images[0]?`<img draggable="false" loading="lazy" data-mv="${esc(x.id)}" title="Cliquer pour voir le mouvement" style="cursor:zoom-in" src="${esc(imgUrl(x.images[0]))}" alt="">`:'<div style="height:90px;border-radius:8px;background:var(--card2);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:28px">🏋️</div>'}<div><b>${esc(x.name)}</b></div><div class="muted">${esc((x.primaryMuscles||[]).join(', '))}${x.equipment?' · '+esc(x.equipment):''}</div><div class="row" style="margin-top:6px"><button class="btn sm pri" data-add="${esc(x.id)}">+ Ajouter</button><button class="btn sm" data-ll="${esc(x.id)}" title="Ajouter / changer le lien YouTube">🔗</button>${x.video?`<button class="btn sm" data-lv="${esc(x.id)}">▶ Vidéo</button>`:''}</div></div>`).join('')||'<div class="muted">Aucun résultat</div>';
   $('#lib').insertAdjacentHTML('afterbegin',`<div class="muted" style="grid-column:1/-1">${total} exercice(s) dans la bibliothèque${total>list.length?' · '+list.length+' affichés':''}</div>`);
   if(total>list.length)$('#lib').insertAdjacentHTML('beforeend','<button class="btn" id="more" style="grid-column:1/-1">Voir plus</button>');
   if($('#more'))$('#more').onclick=()=>{LIBN+=60;renderLib(false)};
@@ -562,7 +585,7 @@ function renderEd(){
   $('#edL').innerHTML=`<div class="row"><button class="btn sm" id="bk">‹ Retour</button><input id="pn" value="${esc(cur.name)}" style="font-size:18px;font-weight:700;flex:1"><select id="ppf" title="Profil"><option value="">Sans profil</option>${PROFS.map(x=>`<option value="${x.id}" ${x.id===cur.profile_id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn" id="pcv">Copier vers un profil</button><a class="btn" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" onclick="window.open('https://www.youtube.com','_blank','noopener,noreferrer');return false" style="text-decoration:none;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:8px"><svg width="26" height="18" viewBox="0 0 26 18"><rect width="26" height="18" rx="5" fill="#ff0000"/><path d="M10.5 5v8l6.8-4z" fill="#fff"/></svg>YouTube</a><button class="btn pri" id="sv">Sauvegarder</button></div>
   <div class="tabs">${cur.data.days.map((x,i)=>`<button class="tab ${i===day?'on':''}" data-t="${i}">${esc(x.name)}</button>`).join('')}<button class="tab" id="ad">+ Journée</button></div>
   <div class="row" style="margin-bottom:10px;align-items:flex-end"><label class="muted" style="display:flex;flex-direction:column;gap:2px;font-size:12px">Nom de la journée (clique et écris)<input id="dn" value="${esc(d.name)}" placeholder="Ex.: Jour 1 - Bras" style="width:280px;font-size:15px;font-weight:700"></label><label class="muted" style="display:flex;flex-direction:column;gap:2px;font-size:12px;flex:1">Note de la séance<input id="dt" value="${esc(d.note||'')}" placeholder="Note de la séance" style="width:100%"></label><button class="btn sm" id="dc">Cloner la journée</button><button class="btn sm del" id="dd">Supprimer</button></div>
-  ${d.exercises.length?d.exercises.map((x,i)=>`<div class="exr" draggable="true" data-row="${i}"><div class="row"><span class="grip" title="Glisser pour déplacer">⋮⋮</span>${x.img?`<img src="${esc(imgUrl(x.img))}" style="width:64px;height:48px;object-fit:cover;border-radius:8px;background:var(--card2)" alt="">`:''}<b style="flex:1">${i+1} – ${esc(x.name)}</b>${x.video?`<button class="btn sm" data-vp="${i}">▶ Vidéo</button>`:''}<button class="btn sm" data-vl="${i}" title="Lien YouTube">🔗</button><button class="btn sm" data-rp="${i}" title="Remplacer cet exercice">🔄 Modifier</button><button class="btn sm" data-up="${i}">↑</button><button class="btn sm" data-dn="${i}">↓</button><button class="btn sm del" data-rm="${i}">✕</button></div><div class="muted">${esc(x.muscle||'')}</div>
+  ${d.exercises.length?d.exercises.map((x,i)=>`<div class="exr" draggable="true" data-row="${i}"><div class="row"><span class="grip" title="Glisser pour déplacer">⋮⋮</span>${x.img?`<img data-mv="${esc(x.exId||'')}" data-mvn="${esc(x.name)}" data-mvi="${esc(x.img)}" title="Cliquer pour voir le mouvement" src="${esc(imgUrl(x.img))}" style="cursor:zoom-in;width:64px;height:48px;object-fit:cover;border-radius:8px;background:var(--card2)" alt="">`:''}<b style="flex:1">${i+1} – ${esc(x.name)}</b>${x.video?`<button class="btn sm" data-vp="${i}">▶ Vidéo</button>`:''}<button class="btn sm" data-vl="${i}" title="Lien YouTube">🔗</button><button class="btn sm" data-rp="${i}" title="Remplacer cet exercice">🔄 Modifier</button><button class="btn sm" data-up="${i}">↑</button><button class="btn sm" data-dn="${i}">↓</button><button class="btn sm del" data-rm="${i}">✕</button></div><div class="muted">${esc(x.muscle||'')}</div>
   <div class="f">${[['sets','Séries'],['reps','Reps'],['tempo','Tempo'],['rest','Repos (s)'],['weight','Charge (lb)']].map(([k,l])=>`<label>${l}<input data-i="${i}" data-k="${k}" value="${esc(x[k])}"></label>`).join('')}<label style="flex:1">Note<input data-i="${i}" data-k="note" value="${esc(x.note||'')}" style="width:100%"></label></div></div>`).join(''):'<div class="muted">Aucun exercice. Ajoute-en depuis la bibliothèque à droite.</div>'}`;
   $('#bk').onclick=()=>{$('#ed').style.display='none';$('#page').style.display='block';if(backTo&&backTo.contacts)pageContacts();else if(backTo&&backTo.profile)pageProfile(backTo.pid);else pagePrograms(backTo&&backTo.pid||'');};
   document.querySelectorAll('[data-vp]').forEach(b=>b.onclick=()=>{const x=d.exercises[+b.dataset.vp];showVideo(x.video,x.name)});
