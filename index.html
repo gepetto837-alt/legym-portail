@@ -345,7 +345,7 @@ $('#favf').onclick=()=>{FAVONLY=!FAVONLY;$('#favf').classList.toggle('on',FAVONL
 $('#minef').onclick=()=>{MINEONLY=!MINEONLY;$('#minef').classList.toggle('on',MINEONLY);renderLib()};
 
 // ---------- Aujourd'hui ----------
-let TSEL=null,TTAB='today',PTAB='c',NTAB='c';
+let TSEL=null,TTAB='today',PTAB='m',NTAB='m';
 async function seenCount(){
   const {count}=await sb.from('workout_logs').select('id',{count:'exact',head:true}).eq('vu',false).eq('supprime',false);
   const b=$('#abadge'); if(!b)return; b.textContent=count||''; b.style.display=count?'inline-block':'none';
