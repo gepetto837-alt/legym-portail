@@ -85,13 +85,28 @@ h1.t{margin:0 0 16px}
 .nt .lb{display:block;font-size:12.5px;color:var(--muted);margin-top:4px}
 .nt .tg{display:block;font-size:11px;color:var(--muted);margin-top:2px}
 .mtiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0 6px}
-.mt{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center}
-.mt b{display:block;font-size:15px;font-weight:800}.mt i{display:block;font-style:normal;font-size:11.5px;color:var(--muted);margin-top:2px}
-.mcols{display:grid;grid-template-columns:repeat(5,64px);gap:6px;flex:none}
-.mcols span{text-align:center;font-size:12px;color:var(--muted)}.mcols span b{display:block;font-size:14px;color:var(--text)}
+.nmh{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-bottom:8px}
+.nml{display:flex;gap:8px;align-items:center;flex:0 0 34%;min-width:0}
+.nil{flex:0 0 34%;min-width:0}.nil>b{display:block;margin-bottom:6px;font-weight:600}
+.iq{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.irow{align-items:center;justify-content:space-between;gap:12px}
+.ibt{width:32px;height:32px;padding:0;border-radius:50%;background:transparent;border:1.5px solid var(--line);color:var(--sky);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ibt svg{width:16px;height:16px}.ibt:hover{background:rgba(124,196,245,.14)}.ibt.del{color:var(--red);border-color:var(--red)}.ibt.del:hover{background:rgba(255,107,107,.14)}
+.meal.col .irow{display:none}
+.mcols{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;flex:0 0 58%;width:58%}
+
+.mcols.mtot span b{font-size:17px;font-weight:700}.mcols.mtot span{font-size:13px}
+.mcols{flex:1 1 0;width:auto;min-width:0}.mcols span b{font-weight:600}
+.nrow{display:grid;grid-template-columns:1.5fr repeat(5,1fr);gap:12px}
+.nobj2{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:center}
+.nobj2 .pc{font-size:30px;font-weight:800;color:var(--accentText);line-height:1.1}.nobj2 .pc.over{color:var(--red)}
+.nt2{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:20px 8px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:96px}
+.nt2 b{font-size:24px;font-weight:700;line-height:1.1}.nt2 em{font-style:normal;font-size:14px;color:var(--text)}.nt2 span{font-size:14px;color:var(--muted)}
+@media(max-width:900px){.nrow{grid-template-columns:repeat(2,1fr)}}
+.mcols span{text-align:center;font-size:13px;color:var(--muted)}.mcols span b{display:block;font-size:18px;color:var(--text);margin-bottom:3px}
 .fm{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px}
 .fm span{background:var(--card2);border-radius:8px;padding:4px 2px;text-align:center;font-size:11px;color:var(--muted)}.fm span b{display:block;font-size:13px;color:var(--text)}
-@media(max-width:900px){.ngrid{grid-template-columns:1fr}.nst{grid-template-columns:repeat(2,1fr)}.mcols{grid-template-columns:repeat(5,52px)}}
+@media(max-width:900px){.ngrid{grid-template-columns:1fr}.nst{grid-template-columns:repeat(2,1fr)}.mcols{flex:1 1 100%;width:100%}.nml,.nil{flex:1 1 100%}.nmh,.irow{flex-wrap:wrap}}
 #edL.over{outline:2px dashed var(--accent);outline-offset:-6px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .tab{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
@@ -913,8 +928,8 @@ function renderNEd(){
   <div class="card nobj" style="margin:12px 0"><b style="font-size:16px">Nutriments de la journée</b><div id="nsum" style="margin-top:12px"></div><details style="margin-top:12px"><summary class="muted" style="cursor:pointer">✎ Modifier les objectifs</summary><div class="row" style="margin-top:8px;align-items:flex-end">${tin('kcal','Calories (kcal)')}${tin('protein','Protéines (g)')}${tin('carbs','Glucides (g)')}${tin('fat','Lipides (g)')}</div></details></div>
   <div class="tabs">${NP.data.days.map((x,i)=>`<button class="tab ${i===nday?'on':''}" data-nt="${i}">${esc(x.name)}</button>`).join('')}<button class="tab" id="nad">+ Journée</button></div>
   <div class="row" style="margin-bottom:10px"><input id="ndn" value="${esc(d.name)}"><button class="btn sm" id="ndc">Cloner la journée</button><button class="btn sm del" id="ndd">Supprimer</button></div>
-  ${d.meals.map((m,mi)=>`<div class="meal ${mi===nmeal?'act':''}" data-m="${mi}"><div class="row"><input data-mn="${mi}" value="${esc(m.name)}" style="font-weight:700;flex:1"><input data-mt="${mi}" value="${esc(m.time||'')}" placeholder="Heure" style="width:90px"><button class="btn sm del" data-mx="${mi}">✕</button></div><div class="mtiles" data-ms="${mi}"></div>
-   ${m.items.map((it,ii)=>`<div class="irow"><b style="flex:1">${esc(it.name)}</b>${(+it.unit_g>0&&it.mode==='u')?`<input data-q="${mi}:${ii}" type="number" step="${stepU(it)}" min="0" value="${esc(it.n)}" style="width:70px"><select data-um="${mi}:${ii}"><option value="u" selected>${esc(it.unit_label)}</option><option value="g">g</option></select><span class="muted" data-ug="${mi}:${ii}">= ${r0(it.qty)} g</span>`:`<input data-q="${mi}:${ii}" type="number" value="${esc(it.qty)}" style="width:76px">${+it.unit_g>0?`<select data-um="${mi}:${ii}"><option value="u">${esc(it.unit_label)}</option><option value="g" selected>g</option></select>`:'<span class="muted">g</span>'}`}<div class="mcols" data-im="${mi}:${ii}"></div><button class="btn sm del" data-ix="${mi}:${ii}">✕</button></div>`).join('')||'<div class="muted" style="padding:8px 0">Glisse un aliment ici ou clique « + Ajouter » à droite.</div>'}
+  ${d.meals.map((m,mi)=>`<div class="meal ${mi===nmeal?'act':''}" data-m="${mi}"><div class="nmh"><div class="nml"><input data-mn="${mi}" value="${esc(m.name)}" style="font-weight:800;font-size:17px;flex:1;min-width:0"><input data-mt="${mi}" value="${esc(m.time||'')}" placeholder="Heure" style="width:80px"><button class="ibt" data-mv="${mi}" title="Afficher / cacher"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/><circle cx='12' cy='12' r='3'/></svg></button><button class="ibt del" data-mx="${mi}" title="Supprimer le repas"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2'/><path d='M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6'/></svg></button></div><div class="mcols mtot" data-ms="${mi}"></div></div>
+   ${m.items.map((it,ii)=>`<div class="irow"><div class="nil"><b>${esc(it.name)}</b><div class="iq">${(+it.unit_g>0&&it.mode==='u')?`<input data-q="${mi}:${ii}" type="number" step="${stepU(it)}" min="0" value="${esc(it.n)}" style="width:70px"><select data-um="${mi}:${ii}"><option value="u" selected>${esc(it.unit_label)}</option><option value="g">g</option></select><span class="muted" data-ug="${mi}:${ii}">= ${r0(it.qty)} g</span>`:`<input data-q="${mi}:${ii}" type="number" value="${esc(it.qty)}" style="width:76px">${+it.unit_g>0?`<select data-um="${mi}:${ii}"><option value="u">${esc(it.unit_label)}</option><option value="g" selected>g</option></select>`:'<span class="muted">g</span>'}`}<button class="ibt" data-ie="${mi}:${ii}" title="Modifier la quantité"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 20h9'/><path d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'/></svg></button><button class="ibt del" data-ix="${mi}:${ii}" title="Retirer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2'/><path d='M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6'/></svg></button><button class="ibt" data-iv="${mi}:${ii}" title="Valeurs pour 100 g"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/><circle cx='12' cy='12' r='3'/></svg></button></div></div><div class="mcols" data-im="${mi}:${ii}"></div></div>`).join('')||'<div class="muted" style="padding:8px 0">Aucun aliment. Glisse un aliment ici ou clique « + Ajouter » à droite.</div>'}
    </div>`).join('')}
   <button class="btn" id="nam">+ Repas</button>`;
   $('#nbk').onclick=()=>{$('#ned').style.display='none';$('#page').style.display='block';if(nFromProfile){const f=nFromProfile;nFromProfile='';if(f==='__contacts__')pageContacts();else pageProfile(f)}else pageNutrition(nBack)};
@@ -943,6 +958,9 @@ function renderNEd(){
   document.querySelectorAll('[data-q]').forEach(i=>i.oninput=()=>{const [a,b]=i.dataset.q.split(':').map(Number);const it=d.meals[a].items[b];const v=i.value===''?0:+i.value;if(+it.unit_g>0&&it.mode==='u'){it.n=v;it.qty=v*it.unit_g;const e=document.querySelector(`[data-ug="${a}:${b}"]`);if(e)e.textContent='= '+r0(it.qty)+' g';}else it.qty=v;refreshNSums()});
   document.querySelectorAll('[data-um]').forEach(sel=>sel.onchange=()=>{const [a,b]=sel.dataset.um.split(':').map(Number);const it=d.meals[a].items[b];if(sel.value==='u'){it.mode='u';const sp=stepU(it);it.n=Math.round((it.qty/it.unit_g)/sp)*sp||sp;it.qty=it.n*it.unit_g;}else{it.mode='g';}renderNEd()});
   document.querySelectorAll('[data-ix]').forEach(b=>b.onclick=()=>{const [a,c]=b.dataset.ix.split(':').map(Number);d.meals[a].items.splice(c,1);renderNEd()});
+  document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=e=>{e.stopPropagation();b.closest('.meal').classList.toggle('col')});
+  document.querySelectorAll('[data-ie]').forEach(b=>b.onclick=e=>{e.stopPropagation();const q=document.querySelector(`[data-q="${b.dataset.ie}"]`);if(q){q.focus();q.select()}});
+  document.querySelectorAll('[data-iv]').forEach(b=>b.onclick=e=>{e.stopPropagation();const [a,k]=b.dataset.iv.split(':').map(Number);const it=d.meals[a].items[k];toast(it.name+' (100 g) : '+r0(it.cal)+' Cal. · '+r1(it.protein)+' Prot. · '+r1(it.carbs)+' Gluc. · '+r1(it.fat)+' Lip. · '+r1(it.fiber)+' Fibres')});
   document.querySelectorAll('.meal').forEach(el=>{
     el.onclick=e=>{if(e.target.closest('input,button'))return;nmeal=+el.dataset.m;document.querySelectorAll('.meal').forEach(x=>x.classList.toggle('act',x===el))};
     el.ondragenter=e=>{e.preventDefault();el.classList.add('over')};
@@ -957,10 +975,11 @@ function refreshNSums(){
   const kc=+T.kcal, pc=kc>0?Math.round(tot.cal/kc*100):0, over=kc>0&&tot.cal>kc*1.05;
   const sh=(g,k)=>tot.cal>0?Math.round(g*k/tot.cal*100):0;
   const tile=(l,v,k,tg)=>`<div class="nt"><b>${r0(v)} g</b><span class="sub">${sh(v,k)} %</span><span class="lb">${l}</span>${tg>0?`<span class="tg">objectif ${tg} g</span>`:''}</div>`;
-  const el=$('#nsum'); if(el)el.innerHTML=`<div class="ngrid"><div class="ncal"><div class="big">${r0(tot.cal)}</div><div class="muted">Calories${kc>0?' / '+kc:''}</div><div class="bar ${over?'over':''}" style="margin:8px 0"><i style="width:${Math.min(100,pc)}%"></i></div><div class="pct ${over?'over':''}">${kc>0?pc+' %':'–'}</div></div><div class="nst"><div class="nt"><b>${r0(tot.fb)} g</b><span class="lb" style="margin-top:20px">Fibres</span></div>${tile('Protéines',tot.p,4,+T.protein)}${tile('Glucides',tot.c,4,+T.carbs)}${tile('Lipides',tot.f,9,+T.fat)}</div></div>`;
-  const mt=(v,l)=>`<div class="mt"><b>${v}</b><i>${l}</i></div>`;
-  d.meals.forEach((m,mi)=>{const s=sumItems(m.items);const e=document.querySelector(`[data-ms="${mi}"]`);if(e)e.innerHTML=mt(r0(s.cal),'Calories')+mt(r0(s.fb)+' g','Fibres')+mt(r0(s.p)+' g','Protéines')+mt(r0(s.c)+' g','Glucides')+mt(r0(s.f)+' g','Lipides');
-    m.items.forEach((it,ii)=>{const x=macro(it);const e2=document.querySelector(`[data-im="${mi}:${ii}"]`);const c=(v,l)=>`<span><b>${v}</b>${l}</span>`;if(e2)e2.innerHTML=c(r0(x.cal),'Cal.')+c(r1(x.p),'Prot.')+c(r1(x.c),'Gluc.')+c(r1(x.f),'Lip.')+c(r1(x.fb),'Fibres')})});
+  const T2=(big,l,sub)=>`<div class="nt2"><b>${big}</b>${sub?`<em>${sub}</em>`:''}<span>${l}</span></div>`;
+  const el=$('#nsum'); if(el)el.innerHTML=`<div class="nrow"><div class="nobj2"><div class="muted" style="font-weight:700;color:var(--text)">Objectifs</div><div class="bar ${over?'over':''}" style="margin:14px 0 8px"><i style="width:${Math.min(100,pc)}%"></i></div><div class="pc ${over?'over':''}">${kc>0?pc+' %':'–'}</div><div class="muted">Calories${kc>0?' · objectif '+kc:''}</div></div>${T2(r0(tot.cal),'Calories')}${T2(r0(tot.fb)+' g','Fibres')}${T2(r0(tot.p)+' g','Protéines','('+sh(tot.p,4)+' %)')}${T2(r0(tot.c)+' g','Glucides','('+sh(tot.c,4)+' %)')}${T2(r0(tot.f)+' g','Lipides','('+sh(tot.f,9)+' %)')}</div>`;
+  const c=(v,l)=>`<span><b>${v}</b>${l}</span>`;
+  d.meals.forEach((m,mi)=>{const t=sumItems(m.items);const e=document.querySelector(`[data-ms="${mi}"]`);const sm=(g,k)=>t.cal>0?' ('+Math.round(g*k/t.cal*100)+' %)':'';if(e)e.innerHTML=c(r0(t.cal),'Calories')+c(r0(t.fb)+' g','Fibres')+c(r0(t.p)+' g'+sm(t.p,4),'Protéines')+c(r0(t.c)+' g'+sm(t.c,4),'Glucides')+c(r0(t.f)+' g'+sm(t.f,9),'Lipides');
+    m.items.forEach((it,ii)=>{const x=macro(it);const e2=document.querySelector(`[data-im="${mi}:${ii}"]`);const c2=v=>`<span><b>${v}</b></span>`;if(e2)e2.innerHTML=c2(r0(x.cal))+c2(r0(x.fb)+' g')+c2(r0(x.p)+' g')+c2(r0(x.c)+' g')+c2(r0(x.f)+' g')})});
 }
 function addFood(id,mi){
   const f=FOODS.find(x=>x.id===id); if(!f||!NP)return;
