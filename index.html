@@ -694,16 +694,17 @@ function renderEd(){
       if(!x.img||/img\.youtube\.com/.test(x.img))x.img=th;
       let L=LIB.find(e=>e.id===x.exId)||LIB.find(e=>nrm(e.name)===nrm(x.name));
       try{
-        if(L&&L.custom){ await sb.from('custom_exercises').update({video_url:x.video}).eq('id',String(L.id).replace(/^c_/,'')); }
+        if(L&&L.custom){ const {error:ue}=await sb.from('custom_exercises').update({video_url:x.video}).eq('id',String(L.id).replace(/^c_/,'')); if(ue)toast('⚠ Lien non gardé dans la bibliothèque : '+ue.message); }
         else{
-          const {data:nc}=await sb.from('custom_exercises').insert({name:x.name,muscles:(x.muscle||'').split(',').map(t=>t.trim()).filter(Boolean).slice(0,1),equipment:x.equipment||'',video_url:x.video,image_url:(L&&L.images&&L.images[0])||'',instructions:''}).select().single();
+          const {data:nc,error:ie}=await sb.from('custom_exercises').insert({name:x.name,muscles:(x.muscle||'').split(',').map(t=>t.trim()).filter(Boolean).slice(0,1),equipment:x.equipment||'',video_url:x.video,image_url:(L&&L.images&&L.images[0])||'',instructions:''}).select().single(); if(ie)toast('⚠ Lien non gardé dans la bibliothèque : '+ie.message);
           if(nc){const i=LIB.indexOf(L);const ne={id:'c_'+nc.id,name:nc.name,primaryMuscles:nc.muscles,equipment:nc.equipment,images:(L&&L.images&&L.images.length)?L.images:[th],custom:true,video:x.video,instructions:''};if(i>=0)LIB[i]=ne;else LIB.push(ne);x.exId=ne.id;L=ne;}
         }
       }catch(e){}
       if(L){L.video=x.video;if(!L.images||!L.images.length)L.images=[th];}
       try{renderLib&&renderLib()}catch(e){}
     }
-    renderEd()});
+    renderEd();
+    try{const sv=$('#sv');if(sv&&sv.onclick)await sv.onclick();}catch(e){}});
   $('#pcv').onclick=()=>copyToProfile('programs',cur);
   $('#pn').oninput=e=>cur.name=e.target.value;
   $('#ppf').onchange=e=>cur.profile_id=e.target.value||null;
